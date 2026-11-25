@@ -1,6 +1,6 @@
 # Preserving Markdown in 5etools adventures and books
 
-Status: fresh builder check complete (nothing important left); awaiting user approval. No production implementation authorized by this document yet.
+Status: approved by the user after the fresh builder check (nothing important left). Implementation plan is prepared separately for review before execution.
 
 ## Intent and settled decisions
 
@@ -49,7 +49,7 @@ Rust uses validated UTF-8 byte offsets consistently. Keep raw Markdown bytes and
 
 Candidate spans and source occurrences have distinct stable IDs, even for identical repeated strings. Fine spans retain parent and page coordinates. Boundary refinement may split existing ranges; it cannot discard source characters. Sentence boundaries are candidate cuts, not mandatory display paragraphs. Initial grouping stops at page boundaries; cross-page continuation remains plain unless a later explicitly validated continuation feature is added.
 
-The output map records source range, JSON path and output substring range. Several ordered source ranges may share one output string; a source span may be partitioned across valid fields. Every emitted body text field must be audited. TOC labels are derived references to heading owners and do not count as second body occurrences. Unknown body fields fail validation.
+The output map records source range, JSON path and output substring range. When literal renderer-control text requires display escaping, record a reversible encoding operation and verify its exact inverse; this is not permission to rewrite source words. Several ordered source ranges may share one output string; a source span may be partitioned across valid fields. Every emitted body text field must be audited. TOC labels are derived references to heading owners and do not count as second body occurrences. Unknown body fields fail validation.
 
 Every decoded page must reconstruct exactly from output substrings plus explicit structural records. Structural records may own whitespace and recognized layout markers only, never arbitrary prose. Record the role and display policy for each such character. The default bullet policy converts recognized line-leading bullet markers into renderer list structure, retains original characters/spaces in the ledger, and uses standard visible renderer bullets. No silent punctuation, spelling, dehyphenation or numeric changes. Renderer-added quote punctuation is disabled for literal quotes.
 
