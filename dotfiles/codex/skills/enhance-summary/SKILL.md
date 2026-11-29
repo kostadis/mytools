@@ -7,6 +7,10 @@ metadata:
 
 # Enhanced summary
 
+For Zoom meeting summaries with no usable recording or transcript, use the **Zoom notes and GM memory** route in `chapter-summarise`. This applies even when the user asks for an enhanced summary. Record this source cohort in the batch ledger.
+
+Resolve the actual summary writer before generation. Use Astra (gpt-6.2-astra) on Codex or Opus on Claude. Never use Haiku to draft, rewrite, expand, or delegate a session summary, including via a CLI default, batch worker, or fallback. If the selected large model is unavailable, report the blocker before changing models or providers.
+
 Maintain this Codex skill under `dotfiles/codex/skills/enhance-summary/`;
 leave Claude skills intact.
 
