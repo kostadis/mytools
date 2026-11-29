@@ -16,6 +16,10 @@ tools: Read, Bash, Write, Edit, Glob, Grep, AskUserQuestion, Artifact
 
 # chapter-enhance
 
+For Zoom meeting summaries with no usable recording or transcript, use the **Zoom notes and GM memory** route in `chapter-summarise`. This applies even when the user asks for an enhanced summary. Record this source cohort in the batch ledger.
+
+Resolve the actual summary writer before generation. Use Astra (gpt-6.2-astra) on Codex or Opus on Claude. Never use Haiku to draft, rewrite, expand, or delegate a session summary, including via a CLI default, batch worker, or fallback. If the selected large model is unavailable, report the blocker before changing models or providers.
+
 Turn a chapter of campaign prose into a full `session-summary.md` in the schema
 the GM's newest sessions use, so that a backfilled chapter has the same shape as
 a transcript-derived one.
@@ -26,7 +30,7 @@ a transcript-derived one.
 |---|---|---|
 | Output length | 40–65% of chapter (compress) | Typically 150–250% (expand into a wider schema) |
 | Sections | Summary, Scenes, NPCs | + Locations, Items, Memorable Moments, Spells |
-| Engine | one Haiku subagent per chapter | single pass, no subagents |
+| Engine | one Astra or Opus writer per chapter | single pass, no subagents |
 | Risk model | padding = invention | expansion is expected, so **every claim is traced** |
 
 They are not interchangeable. `chapter-summarise` uses length as its invention

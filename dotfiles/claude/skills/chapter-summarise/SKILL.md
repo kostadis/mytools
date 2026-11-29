@@ -4,7 +4,7 @@ description: >
   Generate structured session-summary.md files from campaign chapter PROSE, for
   chapters that have no session recording behind them — the case where the
   extraction ladder would otherwise be stuck on raw prose and the event spine
-  has no scene key. Opus orchestrates, one Haiku subagent per chapter, writing
+  has no scene key. Use Astra or Opus for each chapter. Also handles Zoom meeting notes and GM memory without a transcript. Prose chapters write
   to summaries/haiku/<NNN>-<slug>/. Generation is constrained (no invented
   dialogue, no module-canon backfill, no silent typo fixes, must compress) and
   every output is then checked by a deterministic verifier that the GM reviews —
@@ -19,6 +19,18 @@ tools: Read, Bash, Write, Edit, Glob, Grep, Agent, AskUserQuestion
 Build `session-summary.md` files from chapter prose so that chapters with **no
 transcript** can still feed the summary rung of the extraction ladder and give
 the event spine a real scene key.
+
+Resolve the actual summary writer before generation. Use Astra (gpt-6.2-astra) on Codex or Opus on Claude. Never use Haiku to draft, rewrite, expand, or delegate a session summary, including via a CLI default, batch worker, or fallback. If the selected large model is unavailable, report the blocker before changing models or providers.
+
+## Zoom notes and GM memory
+
+Use this route when a chapter has Zoom meeting summaries but no usable recording or transcript. Deliver the session’s normal `session-summary.md`. Preserve an existing draft before replacement. The chapter-prose-only spec, prose directory layout and compression target below apply to the chapter-prose route.
+
+1. Inventory every Zoom export, identify the primary account and compare the others for unique details and speaker-labelled Q&A. Preserve the originals. Apply the campaign spell glossary to cleaned copies of **each** export, review uncertain names with the GM, and use confirmed GM/character labels in the deliverable.
+2. Read the relevant session prep, stat blocks and previous played chapter. Use them for identities, allegiances, action names and continuity. Establish events and outcomes from the Zoom accounts and explicit GM memory. Flag consequential conflicts. Treat duplicated Zoom text as one account and proposed prep dialogue as unplayed unless independently confirmed.
+3. Agree on topic boundaries, order and attribution with the GM before rendering. Reuse existing decisions and apply later corrections in order. Give the writer the approved sources, rulings and relevant prep directly. An earlier generated draft is never independent evidence.
+4. Draft with the large-model rule above. Preserve substantive details, causal order, who did what, casualties, rewards and recipients, faction decisions, obligations and unresolved leads. Keep the source’s reported Q&A in its corresponding scenes, once per exchange. Label it as Zoom-reported, preserve wording and order, and visibly mark direct-address substitutions. Use only GM and character names in the summary.
+5. Audit each source topic for omissions and each claim for support. Compare every dialogue line with the cleaned exports after the approved speaker mapping. Verify scene structure, applied rulings and absence of player names. Record coverage and any unresolved conflicts in the batch ledger. VTT timing, speaker and tape-quote checks are inapplicable. Present the result for GM review before downstream use.
 
 ## Read this first: when NOT to run
 
@@ -113,7 +125,7 @@ summaries/haiku/<NNN>-<chapter-slug>/session-summary.md
 
 Reuse the chapter filename's own slug. Create the directories up front.
 
-### 3. Generate — one Haiku subagent per chapter
+### 3. Generate — one large-model writer per chapter
 
 Copy `summary_spec.md` (bundled with this skill) somewhere the subagents can
 read, or point them at it in place. Launch subagents in **batches of about 10**,
@@ -127,7 +139,7 @@ in a single message each so they run concurrently. Each prompt gives:
 - for chapters where a previous pass is known to have fabricated, a specific
   heads-up about what it invented
 
-Use `model: haiku`. Ask each agent to reply with only three numbers: words
+Select the writer explicitly according to the large-model rule above. Ask each agent to reply with only three numbers: words
 written, chapter words, quoted strings. **These are for triage, not truth.**
 
 ### 4. Verify — this is the gate
