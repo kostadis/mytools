@@ -15,6 +15,7 @@ use std::{
 };
 mod analysis;
 mod inspect;
+mod library_batch;
 mod markdown_rollout;
 mod review;
 mod scan;
@@ -33,6 +34,11 @@ struct Cli {
 }
 #[derive(Subcommand)]
 enum Commands {
+    /// Publish a frozen library with resumable document stages.
+    LibraryBatch {
+        #[command(subcommand)]
+        command: library_batch::Command,
+    },
     /// Read-only audit and owner review of library selection.
     Analysis {
         #[command(subcommand)]
@@ -159,6 +165,7 @@ pub fn run(args: impl IntoIterator<Item = OsString>) -> Result<ExitCode> {
         }
     };
     match &cli.command {
+        Commands::LibraryBatch { command } => return library_batch::execute(command),
         Commands::Analysis { command } => return analysis::execute(command),
         Commands::ArchiveExtract(options) => {
             let work = cli

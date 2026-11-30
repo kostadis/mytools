@@ -1,5 +1,7 @@
 # Batch conversion pipeline
 
+For the Rust runner that publishes searchable Markdown for every PDF and 5etools for eligible works, see [resumable library publication](docs/resumable-library-batch.md).
+
 For the independent Rust workflow that selects current, distinct PDFs before
 Markdown conversion, see [source selection](docs/source-selection.md). Its
 manifest and review decisions do not modify this existing 5etools pipeline.

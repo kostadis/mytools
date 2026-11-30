@@ -336,7 +336,7 @@ fn frozen_source_matches(s: &Snapshot, r: &Ready) -> Result<Option<bool>> {
     }
     live_source_matches(&s.source_root, r)
 }
-fn escape(text: &str) -> String {
+pub(crate) fn escape(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")

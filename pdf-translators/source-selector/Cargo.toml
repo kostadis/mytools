@@ -6,6 +6,7 @@ rust-version = "1.95"
 description = "Read-only RPG PDF source selection with evidence-bound review"
 
 [dependencies]
+rpg-markdown-5etools = { path = "../markdown-to-5etools" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 clap = { version = "4", features = ["derive"] }
@@ -22,5 +23,4 @@ libc = "0.2"
 unicode-normalization = "0.1.26"
 unicode-casefold = "0.2.0"
 
-[dev-dependencies]
 tempfile = "3"

@@ -8,6 +8,7 @@ use super::worker::Engine;
 use super::*;
 use crate::{digest, digest_json, inventory::root_identity};
 pub(crate) use files::Directory as ControlDirectory;
+pub(crate) use files::{Plan as FilePlan, path_value};
 use state::{Operation, Ownership, Receipt};
 use std::collections::{BTreeMap, BTreeSet};
 const NAME: &str = "current-documents.json";
