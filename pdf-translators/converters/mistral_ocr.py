@@ -16,6 +16,7 @@ SDK: ``mistralai`` 2.5.0 namespace package — import as
 """
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 
@@ -26,7 +27,18 @@ def run_mistral_ocr(pdf_path: Path, api_key: str, verbose: bool = False) -> str:
     Pages are returned in page-index order regardless of API response ordering.
     The file is always deleted in a ``finally`` block even when OCR raises.
     """
+    resp = request_mistral_ocr(pdf_path, api_key, verbose)
+    pages = sorted(resp.pages, key=lambda p: p.index)
+    if verbose:
+        print(f"[mistral-ocr] {len(pages)} pages OCR'd")
+    return "\n\n".join(p.markdown for p in pages)
+
+
+def request_mistral_ocr(pdf_path: Path, api_key: str, verbose: bool = False, *, on_response=None):
+    """Return the SDK response, disabling automatic paid retries in recovery mode."""
     from mistralai.client.sdk import Mistral
+
+    recovery = on_response is not None
 
     client = Mistral(api_key=api_key)
 
@@ -46,15 +58,20 @@ def run_mistral_ocr(pdf_path: Path, api_key: str, verbose: bool = False) -> str:
             model="mistral-ocr-latest",
             document={"type": "file", "file_id": file_id},
             table_format="markdown",
-            extract_header=False,
-            extract_footer=False,
+            extract_header=recovery,
+            extract_footer=recovery,
+            **({"retries": None, "timeout_ms": 120_000} if recovery else {}),
         )
+        if recovery:
+            on_response(resp)
     finally:
-        client.files.delete(file_id=file_id)
-        if verbose:
-            print(f"[mistral-ocr] deleted upload {file_id}")
-
-    pages = sorted(resp.pages, key=lambda p: p.index)
-    if verbose:
-        print(f"[mistral-ocr] {len(pages)} pages OCR'd")
-    return "\n\n".join(p.markdown for p in pages)
+        try:
+            client.files.delete(file_id=file_id)
+        except Exception:
+            if not recovery:
+                raise
+            print(f"Mistral upload cleanup failed for {file_id}", file=sys.stderr)
+        else:
+            if verbose:
+                print(f"[mistral-ocr] deleted upload {file_id}")
+    return resp

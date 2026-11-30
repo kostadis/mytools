@@ -12,6 +12,7 @@ use std::{
 mod formatting;
 mod markdown;
 mod models;
+pub mod ocr;
 pub mod scheduler;
 pub struct Batch {
     pub(crate) db: Connection,
