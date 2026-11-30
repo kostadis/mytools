@@ -188,3 +188,19 @@ assert!(!unlisted_output.exists());
 ## Plan self-review
 
 Source/identity/whitespace and unknown layout map to Task 1; bridge/provider memory bounds to Task 2; escalation, uncertainty and bounded recovery to Task 3; quote/list/read-aloud/table/navigation to Task 4; exact ownership and actual render checks to Task 5; cache/improvement/generation recovery to Task 6; explicit selection and usable batch publication to Task 7; reviewed live evidence to Task 8. The five Review Focus conditions have explicit tests above. Interfaces keep `SourceDocument`, `CandidateInventory`, `AcceptedPlan`, `GenerationCandidate` and `ArtifactStore` consistent across tasks. No requirement relies on copying private prototype code/text into tracked fixtures or on silently fixing legacy paths.
+
+## Post-rebase revalidation
+
+Rebased the two design/plan commits onto `origin/main` at `2b8fe91` without conflicts. The nine upstream commits since `721c885` affect campaign skills and the separate Markdown editor. `git diff 721c885..2b8fe91 -- pdf-translators` is empty; the converter, source exporter, validators and planned integration points have not changed. The new production crate/bridge do not yet exist, so there is no competing implementation to reconcile.
+
+Verification performed after rebase:
+
+- From `pdf-translators`, `PYTHONDONTWRITEBYTECODE=1 pytest -q -p no:cacheprovider tests`: **466 passed, 28 skipped**, matching the prior worktree baseline.
+- Replayed the saved deterministic pilot's ownership checker without modifying its artifacts: all **21,532 decoded source characters**, including structural whitespace/marker records, reconstruct exactly. This is a Python character-coordinate prototype; Task 1 still must implement the specified UTF-8 byte-coordinate production contract.
+- Ran the actual local `5e-tools-kostadis` renderer on the saved pilot JSON: empty error list (executed pass). Fork HEAD remains `77153df`.
+- Live Clef model discovery exposes `clef` and the separate `clef-card-tuned` model. A tiny synthetic stock-`clef` fixed-choice request returned the expected score envelope; no trained-head substitution is required.
+- Live Inkling model discovery exposes `inkling-2-mini`, context 411,520. One tiny synthetic structured-schema request using all three specified no-thinking controls returned the expected JSON, native `stop`, and **zero reasoning tokens**.
+- The latest local DGX setup notes still specify Inkling eight concurrent requests and the stock Clef decision interface. This revalidation is a compatibility smoke check, not a fresh eight-request throughput/load benchmark.
+- Installed toolchains are Rust 1.98.1, Python 3.14.4 and Node 24.18.0; existing Python tests and real renderer pass under them.
+
+**Assessment: plan remains a go without scope or architecture changes.** Endpoint capabilities and concurrency should still be discovered/recorded again during bounded live acceptance, as already required by Task 8. No implementation, service restart, library conversion or rollout was performed. Existing untracked `.superpowers/` scratch was preserved.
