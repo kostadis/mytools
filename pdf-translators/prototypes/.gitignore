@@ -1,0 +1,14 @@
+# Private input, model responses, generated documents and per-run state.
+**/input.md
+**/*.json
+**/*.jsonl
+**/*.html
+**/*.png
+**/*.log
+**/prompt.txt
+**/response.txt
+**/*-response.txt
+**/requests/
+**/cli-requests/
+**/responses/
+**/__pycache__/

@@ -386,7 +386,6 @@ impl Directory {
     pub(super) fn finish_install(&self) -> Result<()> {
         self.flush()
     }
-    #[cfg(test)]
     pub fn install(&self, p: &Plan) -> Result<()> {
         let proof = self.prepare_install(p)?;
         if let Err(e) = self.commit_prepared(p, &proof) {

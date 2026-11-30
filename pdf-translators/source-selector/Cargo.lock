@@ -864,6 +864,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6c20b6793b5c2fa6553b250154b78d6d0db37e72700ae35fad9387a46f487c97"
 
 [[package]]
+name = "rpg-markdown-5etools"
+version = "0.1.0"
+dependencies = [
+ "regex",
+ "serde_json",
+]
+
+[[package]]
 name = "rpg-source-select"
 version = "0.1.0"
 dependencies = [
@@ -875,6 +883,7 @@ dependencies = [
  "lopdf",
  "regex",
  "roxmltree",
+ "rpg-markdown-5etools",
  "rusqlite",
  "serde",
  "serde_json",

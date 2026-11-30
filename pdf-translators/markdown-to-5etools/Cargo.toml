@@ -1,0 +1,9 @@
+[package]
+name = "rpg-markdown-5etools"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+
+[dependencies]
+serde_json = "1"
+regex = "1"
