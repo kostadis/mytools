@@ -20,6 +20,7 @@ Every stage below runs the **full `/consistency-check` workflow**. That skill ow
 
 | Step | What it is | Why staging makes it more important, not less |
 |---|---|---|
+| 0 | Campaign corpus | Resolve session summaries, grounding, party and prep through Mneme before reading campaign context. |
 | 2 | Config resolution | The only valid config is `<campaign>/config/config.yaml`, always passed with `--config`; anything else is a STOP. Get it wrong once and every stage fails, or checks the wrong campaign. |
 | 2.5 | Prep discovery + tiered choice | Prep is what catches transcription errors — the entire reason this skill exists. |
 | 3 | Campaign-standard context set | See below. Staged runs it N+3 times; a dropped source is dropped N+3 times. |
@@ -77,6 +78,18 @@ every ruling you already applied is absent downstream and the run is a re-do, no
 a new stage. Say which it is in the opening message. **`.cg/activity.jsonl` names
 the real paths** and is the fastest way to learn which file feeds which; confirm
 the mapping with the user before checking anything.
+
+**Resolve campaign context before checking the roster or selecting evidence.** Set `CAMP` to the absolute campaign workspace Mneme owns. The directory inventory above selects this run's inputs and derived artifacts.
+
+```bash
+CORPUS=$(python3 ~/.claude/skills/_shared/corpus/corpus_files.py --campaign-dir "$CAMP" \
+  grounding party prep summaries) || exit 2
+printf '%s\n' "$CORPUS"
+```
+
+Use the returned kind, trust and absolute path rows for campaign context. If Mneme refuses, surface its diagnostic and stop before running a check. Report missing corpus entries through `/corpus-gaps`. The selected session's pipeline artifacts, transcripts, manifests, activity log and immediate upstream inputs remain scoped to that session. When a stage artifact is also a declared summary, use its declared path for historical corroboration.
+
+Keep the TOC for the config check and the approved context list. If the delegated check refreshes its TOC at a later stage and an approved path is absent, stop and resolve that discrepancy before continuing.
 
 **Also inventory the transcripts, and check which carry speaker labels** — `/consistency-check` step 4.7 needs one at every stage, and Stage 2 cannot be done properly without one:
 
@@ -137,11 +150,11 @@ any check runs.
 
 **Locate the script; don't assume the path.** It lives at `<repo>/session_doc/check_consistency.py` (it moved out of the repo root), and the repo may be `~/CampaignGenerator` **or** `~/src/CampaignGenerator`. There is also an installed console script, `check_consistency`. `ls` before building any command.
 
-**Resolve config once, here.** Run `/consistency-check` step 2's preflight and pass `--config <abs campaign>/config/config.yaml` at every stage. A misplaced config, unresolvable document paths or a missing registry is a STOP to report, never something to work around. Settle this before stage 0 — a config mistake repeated across every stage is the most expensive error this skill can make.
+**Validate the config here against the grounding paths resolved in step 0.** Run `/consistency-check` step 2's preflight and pass `--config <abs campaign>/config/config.yaml` at every stage. A misplaced config, unresolvable document paths or a missing registry is a STOP to report, never something to work around. Settle this before stage 0 — a config mistake repeated across every stage is the most expensive error this skill can make.
 
 #### Prep discovery — delegate to `/consistency-check` step 2.5, do not use a shortened version
 
-Run that step's **full** sweep, not a two-directory `ls`. It is date-bounded (an old session may predate the entire prep corpus), it covers three different real-world prep layouts including flat location-named files (`notes/redbrand_hideout.md` *is* prep), and it ends in a tiered HIGH/MEDIUM/LOW choice presented via `AskUserQuestion`.
+Run that step against the declared paths. Date-bound the prep search, check for matching beats and handouts, and present the HIGH/MEDIUM/LOW choices via `AskUserQuestion`. A declared empty prep kind supports a prep-less run.
 
 Let `/consistency-check` own the per-file character counts, tier subtotals, and
 choice totals. Do not recreate or shorten that calculation here. Hold the
@@ -150,15 +163,7 @@ approved `prep_selection`—tier, exact files, per-file counts, and prep-only
 
 **Ask explicitly and do not proceed without an explicit answer.** If the user says `none` — or prep genuinely does not exist for this session — run anyway and record `session_prep_used: false` with the reason in every stage's manifest.
 
-**On a backfilled chapter with no prep, look for the campaign's own bible split before concluding there is no source.** `/consistency-check` step 2.5 date-bounds the prep hunt and will correctly tell you a 2025 session predates a prep corpus that starts in 2026. That is a true answer about `notes/`, and it is not the whole answer: a campaign with `docs/chapters/` has a per-chapter narrative rendering of that very session, and for a played chapter it is often the only session-specific document that exists. On Phandalin ch08 it settled the run's single biggest finding — two independent POV sections both contradicting the recap on who landed a killing blow.
-
-**Match it by CONTENT, never by number.** Chapter numbering drifts: a campaign renumber can leave the session directory, the recap header, `campaign_state.md` and the bible all disagreeing. On ch08 the session dir was `20250812-chapter-08` and `gm-assist.md` said `# Chapter 8`, but the bible's chapter 8 was a different session entirely and this one was **chapter 10**. Grep the bible for the session's distinctive beats and confirm the hit before using it:
-
-```bash
-grep -ric "<npc>|<location>|<distinctive item>" docs/chapters/*.md | grep -v ':0$'
-```
-
-Two cautions. It is downstream prose, so it is corroboration, not the tape — a fact it agrees with the recap on is still a VTT question if it matters. The check will not treat it that way on its own: it labels the bible chapter "authoritative" and builds findings on it (OOTA ch02: 10 of 19 Stage 0 findings, every one overturned by the tape — see `/consistency-check` step 5). And when a fix makes the recap diverge from the bible (a registry-canonical spelling the bible doesn't use), that divergence is a `carry_forward` item for the GM, not licence to edit `docs/chapters/`.
+For a backfilled chapter, match the session to a declared summary using its date and distinctive events. Chapter numbers can drift after renumbering. Use reviewed session summaries for campaign history and the selected session's transcript for what happened at the table. If the session has no declared summary, report the gap and adjudicate against the available session evidence. Keep campaign-bible chapter splits out of the review context.
 
 Hold the resolved prep list in the conversation. **Discover once, reuse at every stage** — that is the one thing this skill legitimately does differently from N independent `/consistency-check` runs.
 
@@ -167,7 +172,7 @@ Hold the resolved prep list in the conversation. **Discover once, reuse at every
 Per `/consistency-check` step 3, the registry is auto-loaded as authoritative canon. The remaining sources go in a single `--context` flag (`nargs="+"` — a second flag silently overwrites the first):
 
 - `docs/entity_registry.yaml` — auto-loaded canonical entities, aliases, `distinct`, and `rejected_aliases`; do **not** pass the raw YAML through `--context`.
-- `docs/party.md` — the PCs.
+- The PC roster selected from the declared `party` paths in step 0.
 - `notes/vtt_transcription_corrections.md` — the wrong→right ASR glossary. Literally a table of the errors this skill hunts.
 - `notes/vtt_known_additions.md` — names confirmed real but not yet promoted to the registry.
 
@@ -437,7 +442,7 @@ python <repo>/session_doc/check_consistency.py \
   "$SESSION"/<scene-dir>/<scene-02>.md ... \
   --config <abs campaign>/config/config.yaml \
   --backend claude-code \
-  --context docs/party.md notes/vtt_transcription_corrections.md notes/vtt_known_additions.md <prep files...> \
+  --context "<declared party roster>" notes/vtt_transcription_corrections.md notes/vtt_known_additions.md <approved prep files...> \
   --output "$SESSION"/consistency_report_stage2_scenes.md
 ```
 
@@ -502,7 +507,7 @@ Both produce phantom findings you then have to retract. Match on a whole clause.
 
 Run this for every applied fix. If grep finds the bad pattern in a file that wasn't checked or fixed, surface it and ask whether to apply the fix there. **This step is what catches the scenario where session-summary was fixed but the scene extractions still carry the original error.**
 
-**Also sweep the grounding docs.** Per `/consistency-check` step 5, a VTT-confirmed correction usually lands in more places than the recap — `world_state.md`'s timeline and `party.md`'s per-character notes both carry attributions. Check the direction before editing: in one run the GM asked for a grounding-doc fix and the docs were already right; the recap was the wrong one. Survey first, then say plainly which file was actually wrong. Anything you don't fix goes in `carry_forward`.
+**Check the declared grounding and party files for propagation.** Per `/consistency-check` step 5, a VTT-confirmed correction may also affect a timeline or a per-character note. Follow the step 0 file list. Check the direction before editing: in one run the GM asked for a grounding-doc fix and the docs were already right; the recap was the wrong one. Survey first, then say plainly which file was actually wrong. Anything you don't fix goes in `carry_forward`.
 
 **Never bulk-replace a name, colour, adjective or title across the campaign.** Enumerate and read every hit first.
 
@@ -567,7 +572,7 @@ Don't commit unless asked.
 - This skill is intentionally heavy. It exists for sessions that matter — chapter releases, sessions you're sharing externally, sessions where you've already produced a bad narration and need to root out why. For a quick sanity check on a single document, use `/consistency-check` directly.
 - **Method lives in `/consistency-check`; sequencing lives here.** When adding a lesson learned about *how to check*, put it there — it will reach this skill through the delegation. Only staging, gating and propagation rules belong in this file. Duplicating method here is how the two drifted apart before.
 - Skipping the prep step (step 2) collapses the value of this skill the same way it collapses `/consistency-check`. The whole reason this pattern beats a one-shot check is that prep is wired into every stage's check. Do not skip.
-- **The standard context set is not optional and not `party.md` alone.** The auto-loaded registry and explicitly passed VTT glossaries carry the name/alias/garble finding class this skill exists to catch. Do not reintroduce the raw registry into `--context`.
+- **Use the full campaign-standard context set.** The auto-loaded registry and explicitly passed VTT glossaries carry the name/alias/garble finding class this skill exists to catch. Do not reintroduce the raw registry into `--context`.
 - Different pipeline stages fail differently, and the staging should reflect it: **gm-assist** fails on names (prep + glossaries catch it), **session-summary** is an enhanced recap and fails on numbers, attribution and ordering (only the VTT catches those), **scene extractions** fail on verbatim quote fidelity (only the VTT), **narration** fails on voice drift. Expect a poor report hit-rate on the enhanced and verbatim stages and say so, so it doesn't read as the documents being clean.
 - **Grouped Stage 2 (#362) is a call-shape change, not a review-gate change.** It batches the Stage 2 audit into one model call so shared context is sent once and cross-scene contradictions become visible at all; it removes no human checkpoint. Findings remain advisory, still need VTT adjudication, and still need an explicit ruling before an edit. If a grouped report ever starts auto-applying anything — glossary anchors included — that is the bug, not a shortcut.
 - **The OOTA Ch 65 stage 2 run (2026-08-27) is why step 0 reads `.sources.yaml` before presenting anything.** It carded "did Manshoon take 13 psychic damage?" as a document-internal contradiction and the GM approved the fix — while `consistency_report_stage0_gmassist.sources.yaml:56` already held an explicit, opposite GM ruling from earlier the same day. The card never showed it. Worse, that earlier ruling was right: the audit had been reading the wrong PHB edition (`/consistency-check` Notes). **A prior ruling makes a finding a conflict to surface, never a question to re-ask.** The method half of that run — attribution, retraction, read-aloud and edition — lives in `/consistency-check`'s Notes.
