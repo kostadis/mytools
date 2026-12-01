@@ -10,6 +10,20 @@ Run `check_consistency.py` on a specified document from the current campaign wor
 
 ## Workflow
 
+### 0. Resolve the campaign corpus
+
+Set `CAMP` to the absolute campaign workspace Mneme owns, then get the file lists before selecting or reading campaign context.
+
+```bash
+CORPUS=$(python3 ~/.claude/skills/_shared/corpus/corpus_files.py --campaign-dir "$CAMP" \
+  grounding party prep npcs summaries) || exit 2
+printf '%s\n' "$CORPUS"
+```
+
+Use the returned tab-separated kind, trust and absolute path rows as the file allowlist. If the helper refuses, stop before launching the checker and show its diagnostic to the GM. A declared empty prep kind is a valid prep-less result. Use `/corpus-gaps` for a suspected missing corpus file. The target, its exact source recap from run lineage, local session transcripts and logs, config, entity registry and VTT glossaries are separate workflow inputs.
+
+Use the declared `party` and `grounding` paths for the roster and backfill comparison. Session summaries are authoritative for campaign history. Confirm what was said or done in the session under audit against its transcript.
+
 ### 1. Identify the document
 
 If the user passed a path argument, use it. Otherwise ask: "Which document do you want to check — the enhanced sections, the final narration, or something else? (Provide the path.)"
@@ -63,7 +77,7 @@ Two things to look for:
 
 So: read the prior manifest for context and for its `carry_forward` work items, then **re-verify any of its claims your current findings touch** — especially negative claims ("X never appears", "the party never learned Y"). Record corrections to it in this run's `carry_forward` with `status: CORRECTION`.
 
-### 2. Locate the campaign workspace + verify config resolves
+### 2. Check the campaign config
 
 **There is exactly one valid config location: `<campaign>/config/config.yaml`.** Every `documents[].path` inside it is relative to `config/`, so it reads `../docs/campaign_state.md`. Anything else is a broken campaign, not a variant to work around. **Fail loudly: stop, report which check failed and the exact path, and do not run the model.** Do not build a throwaway config, symlink `docs/`, rewrite paths, copy the config, or run from a different directory to make it resolve. Workarounds like these are how the registry drop below went unnoticed.
 
@@ -72,16 +86,35 @@ Always pass `--config <abs campaign>/config/config.yaml` explicitly. Without it 
 **Preflight: run all of these before launching. Any failure is a STOP.**
 
 ```bash
-CAMP=<abs campaign root>            # the dir holding docs/ and config/
 test -f "$CAMP/config/config.yaml"  || echo "STOP: no $CAMP/config/config.yaml"
 test ! -e "$CAMP/config.yaml"       || echo "STOP: misplaced root config $CAMP/config.yaml; the only valid config is config/config.yaml"
 test -f "$CAMP/docs/entity_registry.yaml" || echo "STOP: no registry at $CAMP/docs/entity_registry.yaml"
-test -f "$CAMP/config/config.yaml" && python3 - "$CAMP/config/config.yaml" <<'EOF'
-import sys, yaml, pathlib
-cfg = pathlib.Path(sys.argv[1]).resolve()
-bad = [d["path"] for d in yaml.safe_load(cfg.read_text()).get("documents", [])
-       if d.get("path") and not (cfg.parent / d["path"]).expanduser().is_file()]
-print("\n".join(f"STOP: documents[].path does not resolve from config/: {b}" for b in bad) or "config paths OK")
+test -f "$CAMP/config/config.yaml" && CORPUS="$CORPUS" python3 - "$CAMP/config/config.yaml" <<'EOF'
+import os
+from pathlib import Path
+import sys
+import yaml
+
+cfg = Path(sys.argv[1]).resolve()
+grounding = {
+    Path(path).resolve()
+    for kind, _, path in (line.split("\t", 2) for line in os.environ["CORPUS"].splitlines()
+                          if line.startswith("grounding\t"))
+}
+documents = {entry["label"]: entry.get("path")
+             for entry in yaml.safe_load(cfg.read_text()).get("documents", [])}
+problems = []
+for label in ("campaign_state", "world_state"):
+    value = documents.get(label)
+    if not value:
+        problems.append(f"{label}: no configured path")
+        continue
+    path = (cfg.parent / Path(value).expanduser()).resolve()
+    if path not in grounding or not path.is_file():
+        problems.append(f"{label}: {path} must exist and resolve to a declared grounding file")
+if problems:
+    sys.exit("\n".join(f"STOP: {problem}" for problem in problems))
+print("Configured grounding inputs match the corpus")
 EOF
 ```
 
@@ -107,32 +140,13 @@ head -4 <log>                                  # Context : N document(s)
 
 Recaps are built from the VTT transcript, which is lossy. The DM's session prep is the authoritative record of what was intended at the table — names, exact quotes, sigils, place names, intel reveals. **Prep is the only source that catches transcription errors** (mishearings, dropped beats, swapped homophones). Skipping it means the check is blind to its highest-value finds.
 
-**First, date-bound the search — for an old session the prep may simply not exist.** Before hunting, list the prep candidates *with their dates* and compare against the session date. Campaigns adopt prep discipline partway through, so a backfilled early chapter frequently predates the entire prep corpus:
+Date-bound the search using the session date and the declared `prep` paths. Use dates in the names or contents and look for distinctive beats, NPCs, or locations in those files. Handouts, arc notes and location-based prep are candidates when declared. Use individual files returned under `grounding`, `summaries` or `npcs` for relevant supporting context. Inspect only the returned paths and keep their trust roles in view.
 
-```bash
-ls -la notes/session_prep/ notes/sessions/ 2>/dev/null      # dates in the names AND the mtimes
-grep -rl -iE "<2-3 distinctive beats/NPCs from the document>" notes/ docs/planning.md 2>/dev/null
-```
-
-If the session predates every prep file and the beat-grep matches only the glossaries, **there is no prep** — say so plainly, confirm it with the user, and move on. That is a finding about the corpus, not a failed search, and it should be recorded in the manifest as `session_prep_used: false` with the reason. Do not burn the run hunting for a file that was never written, and do not silently substitute a *different* session's prep because it was the nearest match — off-session prep is worse than no prep, because the check will report legitimate differences as contradictions.
-
-Note that a missing prep layer is **much less costly on a first-pass recap in a campaign with mature glossaries** than the paragraph above implies: in one prepless run, four of the recap's PC-name errors were literal rows in `vtt_transcription_corrections.md`, so the glossaries carried nearly the whole load that prep normally carries.
-
-**Then sweep the WHOLE `notes/` tree, and do not assume a `session_prep/` subdir exists.** Prep layout is per-campaign convention, and there are at least three shapes in the wild:
-
-- **Dated prep dir** — `notes/session_prep/2026-05-31.md`
-- **Scattered across subdirs** — OOTA/Candlekeep kept only 4 files in `notes/session_prep/` while the bulk of the arc prep lived in `notes/sessions/` and a `handouts/` subdir (OOTA has since moved its handouts to `notes/handouts/`; the location varies by campaign, so find it, never assume it)
-- **Flat, location-named** — obelisk has no prep subdir at all; the prep for the Redbrand Hideout session is `notes/redbrand_hideout.md`, a co-GM working doc headed *"Not canon yet — staging for the Redbrand Hideout session."* **A file named for the dungeon/location/arc, marked as staging, IS the session prep.** Match on the document's beats and locations, not on the filename containing "prep" or a date.
-
-```bash
-ls notes/ notes/session_prep/ notes/prep/ notes/sessions/ \
-   notes/canon/ notes/threads/ notes/npcs/ docs/npcs/ 2>/dev/null
-find notes -type d -name handouts    # handouts live in notes/handouts/, notes/sessions/handouts/, or elsewhere; list each hit
-```
+If no declared prep matches the session, confirm the prep-less run with the GM and record `session_prep_used: false` and the reason. Keep a different session's prep out of the context. Treat a suspected omission as a `/corpus-gaps` question.
 
 Then **categorize** candidates by relevance to *this* session (use the entities/beats you got from reading the document in step 1):
 - **HIGH** — the dated/named/location prep doc for this exact session; in-world handouts (letters, petitions, papers) tied to its beats; the player NPC/name tracker.
-- **MEDIUM** — arc background: locations, evidence maps, runsheets, day-by-day prep, superseded cuts; `docs/planning.md`, `docs/recent_events.md`, the previous session's recap.
+- **MEDIUM** — arc background: locations, evidence maps, runsheets, day-by-day prep, superseded cuts; declared planning or recent-events files, the previous declared session summary.
 - **LOW** — adjacent but off-session (other locations, party/companion handouts).
 
 Measure every candidate before presenting tiers. Use Python character counts so
@@ -173,11 +187,11 @@ python <repo>/session_doc/check_consistency.py <document> \
 
 - `--backend claude-code` routes generation through the `claude` CLI in headless mode, billing the Pro/Max subscription instead of the metered API — use it by default. The script's own default (`--backend anthropic`) hits the API key, which can fail outright if that key's credit balance is low (seen in practice) even though the subscription is otherwise available and preferred.
 - `--context` takes **multiple files after a single flag** (`nargs="+"`). Do **not** repeat the flag — a later `--context` overwrites the earlier one and silently drops files.
-- **Always include the campaign-standard sources** that are not auto-loaded:
-  - `docs/party.md` — the PCs.
+- **Include the campaign-standard sources that are not auto-loaded:**
+  - The PC roster returned by the corpus under `party`. If several returned files could be the roster, use the one that covers the PCs in this session.
   - **`notes/vtt_transcription_corrections.md`** — the campaign's wrong→right proper-noun glossary, the single source of truth for ASR garbles. It is *literally a table of the errors you are hunting*; include it whenever it exists.
   - **`notes/vtt_known_additions.md`** — names confirmed real during a `/vtt-spell-pass` but not yet promoted to the registry. Catches the newest names, which are exactly the ones the registry cannot vouch for yet.
-  - **The SOURCE recap, when the target is an enhanced recap** (step 1). If you are checking an `enhance_summary` output, pass the `gm-assist.md` / `session_<date>_<slug>.md` it was built from. This is the single highest-value context file for that document class: it is already human-reviewed, so every difference between it and the enhanced version is *something the enhancement pass added*, which is exactly the material under test. Without it the check has no way to distinguish "detail recovered from the VTT" from "detail invented." Offer it as its own tier option ("Focused + source recap") rather than burying it.
+  - **The SOURCE recap, when the target is an enhanced recap** (step 1). Use its declared `summaries` path if present. For an undeclared per-session intermediate, use the exact input identified by the run lineage. If you are checking an `enhance_summary` output, pass the `gm-assist.md` / `session_<date>_<slug>.md` it was built from. This is the single highest-value context file for that document class: it is already human-reviewed, so every difference between it and the enhanced version is *something the enhancement pass added*, which is exactly the material under test. Without it the check has no way to distinguish "detail recovered from the VTT" from "detail invented." Offer it as its own tier option ("Focused + source recap") rather than burying it.
 - Then add every prep/handout file the user confirmed in step 2.5.
 - **Quote paths with spaces** (in-world handout filenames often have them, e.g. `"notes/sessions/Kalan to Janussi - Second Petition.md"`).
 - Save the report with `--output` into the session's summary directory.
@@ -406,7 +420,7 @@ This bites hardest at **Stage 1 of `/staged-consistency`**, where passing `gm-as
 
 Note the direction this runs. A finding in this class is weak evidence that **the enhancement pass did its job** — it fixed something and the checker is quoting the unfixed upstream. Read a cluster of them as a good sign about the target, and say so when presenting, so the rejections don't read as the check being broken.
 
-**A context file the check calls "authoritative" is not, just because it is session-specific.** The model promotes any document that narrates *this* session — a bible chapter, a prior recap — to an "authoritative tier" of its own and builds findings on it. On OOTA ch02 (2026-09-25, a backfill), the bible split `docs/chapters/chapter_01_exploring_the_prison.md` was passed as prep-substitute corroboration; the report headed its evidence *"the session document this recap summarizes — authoritative tier"*, and **10 of its 19 findings rested on it. The tape overturned all 10** — Shoor *was* in Ilvara's quarters (*"She is here, as is Shoor Vandree"*), the injury *was* a black pudding and two fingers, the spools thread the report called fabricated is on tape. The bible is the GM's later prose rendering: it drops beats, adds NPC names, and changes details. Treat any finding whose only evidence is such a document exactly like a grounding-doc finding below — a lead to take to the tape, never a fix. It recurred on the very next chapter: on OOTA ch03, Stage 0 and Stage 1 both cited the bible split for Sava instead of the playing cards on tape, a goblet instead of the kicked can, telepathic calming, Sarith driven mad by Derendil's death, and Imbros as the Mind Sliver target. Every one was overturned by the tape. Where the bible pointed at a real error (who calmed Sarith, how many heals), the fix still had to come from the tape, because the bible's own version of the detail was wrong too.
+**Check findings about play against the declared session summaries and, for the session under audit, its transcript.** Campaign-bible chapter splits are excluded from the evidence and prep inputs. A prior recap can help establish pipeline lineage when it is the actual source of the target.
 
 **A finding that cites the grounding docs or AUTHORITATIVE CANON can still be wrong — the check cannot outrank the tape.** The registry and grounding docs are the check's *highest-trust* input, so when one of them is wrong the check reports the error with maximum confidence and recommends editing a correct recap to match it. There is no signal inside the report that distinguishes this from a real finding: the evidence line looks impeccable either way.
 
@@ -417,7 +431,7 @@ Two instances, two sessions apart, both caught only by reading the transcript:
 
 So: **when a finding would rewrite the target to match a grounding doc, verify the claim on the tape first.** If the tape disagrees, the finding inverts — the fix belongs in the grounding doc, and the recap was right. Ask before editing `docs/`, and expect the GM to scope it (on the Jorlan fix the GM took the three working docs and deliberately left the generated `state_staging/` and `distill_extractions/` to be overwritten).
 
-Two supporting habits: **grep `docs/distill/planning_extractions/` and `docs/ensemble/` before trusting a grounding-doc claim** — they sometimes already carry the correction — and **check the report's own citations**, which are not reliable. One finding attributed a claim to `campaign_state` that appears only in `world_state.md`.
+Two supporting habits: **follow grounding citations to the declared session summaries** — and **check the report's own citations**, which are not reliable. One finding attributed a claim to `campaign_state` that appears only in `world_state.md`.
 
 **A finding about a QUOTED line may be a tape problem, not a recap problem.** When the finding is that a quotation reads wrongly, grep the transcript for it before touching the recap. If the recap is quoting faithfully, editing it makes it *diverge* from the tape and the quote verifier will flag all of it. The fix belongs in `transcript_corrections.yaml` as per-cue entries; regenerate the tape, then update the quotes to follow.
 
@@ -460,7 +474,7 @@ Watch for the recap making the connection *itself* — an unearned inference lik
 **Module vocabulary is not table vocabulary — and neither is an error.** When a finding's only evidence is *phrasing* repeated across `campaign_state.md` / `world_state.md` / prep, with no backing entry in `entity_registry.yaml`, it is a register difference, not a factual error. Before recommending anything, run two checks:
 
 1. **Is it in the registry?** No entry ⇒ no canonical form ⇒ no error.
-2. **Does it trace to the module?** `grep` `docs/background/` (the bible, the inventory, the monster extractions). If the phrasing is the published text's own, the grounding docs **inherited** it; they did not drift into it.
+2. **Does it trace to the module?** Use a module reference only when it is explicitly supplied for the check or declared in an applicable corpus kind. Resolve any such kind through the same helper. If the phrasing is the published text's own, the grounding docs **inherited** it; they did not drift into it.
 
 One run flagged the recap's "red cloaks" against the docs' "scarlet cloaks." "Scarlet" was absent from the registry — but `docs/background/obelisk.md` had *"criminals who wear scarlet cloaks"* and *"a creature wearing the scarlet cloak of the Redbrands"* verbatim from the module. So both were right: **the module says scarlet, the table says red, and they are the same garment.** The GM's ruling was to change nothing anywhere — recap keeps table vocabulary, reference layer keeps module vocabulary — and to fix the *skill* so the pair stops surfacing.
 
@@ -540,14 +554,14 @@ Close with: what was applied / partially applied / rejected, **what the VTT caug
 - **Garbles are not aliases. The registry holds *identity*; the glossary holds *transcription repair*.** Aliases are legitimate alternate ways to refer to the entity — titles, short forms, in-world epithets (`Professor Orryn Voss`, `Sildar`, `the Spider`). ASR mishearings (`Oren Voss`, `Clarg`, `Glastaff`, `Dessa`) are **errors**, and they belong in `notes/vtt_transcription_corrections.md`, never in `entity_registry.yaml`. Writing a garble into the registry as an alias tells every downstream consumer — `check_consistency.py` above all — that the garble is a *correct* form, which suppresses true findings. If a GM asks you to "fix the registry" for a misspelling, apply this test to each variant before writing anything.
 - **`registry check`'s grouping drift is a known false-positive source — do not action it blindly** (CampaignGenerator#216). It compares the registry against `docs/ensemble/aliases.json`, which is *generated from the garble glossary* and therefore contains mishearings by design. Every garble whose canonical entity is registered appears as `aliases.json groups ['Klarg', 'Clarg'] but registry resolves them to ['Klarg', 'MISSING']`. The only way to silence it is `registry alias` — which writes the garble into the registry and does exactly the damage described above. Treat that section as informational; the genuinely useful signal is the `MISSING`-on-*both*-sides case, which means the entity isn't registered at all.
 - **Two different files are named `aliases.json`.** `docs/aliases.json` is the identity projection, written by `registry project` from `entity_registry.yaml` (canonical → legitimate aliases). `docs/ensemble/aliases.json` is the garble map, written by `docs/ensemble/build_aliases.py` from the corrections glossary (canonical → mishearings). Same shape, opposite meaning. Check which one you're reading before drawing a conclusion, and note that the garble map goes stale — regenerate it (14 → 53 entries in one run) rather than trusting its current contents.
-- **Adding a glossary row is a behavior change; verify the wrong-form actually occurs in a VTT first.** `grep -ril "<form>" summaries/*/*.vtt`. A form that appears in **no** transcript is a summarizer invention, not a transcription error — adding it achieves nothing because the spell pass only ever sees VTTs, and the real fix belongs in the recap that contains it. When a new row overlaps a shorter existing one (`Sister Vera` vs `Vera`), it is safe: `apply_replacements.py` sorts longest-first by design. Confirm by running the applier to a scratch output and reading the replacement log — never in place.
+- **Adding a glossary row is a behavior change; verify the wrong-form actually occurs in a VTT first.** search the transcripts for the session under review. A form that appears in **no** transcript is a summarizer invention, not a transcription error — adding it achieves nothing because the spell pass only ever sees VTTs, and the real fix belongs in the recap that contains it. When a new row overlaps a shorter existing one (`Sister Vera` vs `Vera`), it is safe: `apply_replacements.py` sorts longest-first by design. Confirm by running the applier to a scratch output and reading the replacement log — never in place.
 - **Registry CLI invocation:** `python -m entity_registry.registry <verb>` **from the CampaignGenerator repo root**. Calling `entity_registry/registry.py` directly dies on a relative import (`from . import spell_canon`). Verbs include `add`, `alias`, `triage-candidates`, `merge`, `project`. A registry MCP exists at `entity_registry/registry_mcp.py` but is not necessarily registered in a given campaign's `.mcp.json` — check before assuming it's available; `configure_mcp <campaign-dir>` adds it (merge semantics; `--force` rebuilds and can drop servers).
 - **A speaker-labelled transcript beats a cleaner unlabelled one for any attribution question.** Zoom `.md` exports carry `**name:**` prefixes that no `.vtt` in the same directory has. Check for one in step 1, name it in the manifest, and rule on content with labels as corroboration — dedup passes merge turns and the GM's block absorbs other voices.
 - **Applying a glossary row globally is not always safe.** The corrections table is 1:1 by construction, but a summarizer that lost one PC's speaker signal can file two characters' actions under a single bad name. Read every instance in context and discriminate by *class feature* (rage/Stone's Endurance = barbarian; Shell Defense = tortle) before replacing. A race+class epithet that doesn't match anyone in `party.md` — "the tortle barbarian" in a party whose tortle is a druid — means two PCs have been merged.
 - **Check the speaker roster against the party before anything else.** A missing player means someone else ran their PC all session, which is the usual root cause of attribution collapse. Don't trust the campaign doc's stated cover arrangement; derive the map from the tape.
 - **Never edit a backfilled recap to match the present.** Grounding docs describe the party now; the recap describes the party then. A finding of the form "X isn't in this character's documented kit" is, on an old session, far more likely to be a doc that is silent about that era than a recap that is wrong. Confirm on tape and reject.
 - **Three transcripts can give three answers.** A session dir may hold the raw `.vtt`, a glossary-`cleaned.vtt`, and a `retranscribed.cleaned.vtt`. Prefer the retranscribed one and say which you used. Instructive case: the raw ASR heard "Dessa", the glossary mapped it to "Dosa", the retranscription independently confirmed "Dosa Rook" — and the spelling that reached the docs was "**Desa**", which appears in *no* transcript. A wrong name that matches neither the garble nor the truth is a **summarizer invention**, not a transcription error, and no glossary will ever catch it.
-- **Session prep is the highest-value context for *this session's* facts** — it catches VTT transcription errors nothing else can. Discovering it (step 2.5) across the whole `notes/` tree, and choosing a focused set, is the most important part of a good *run*.
+- **Session prep is the highest-value context for *this session's* facts** — it catches VTT transcription errors nothing else can. Discovering it (step 2.5) through the declared `prep` kind, and choosing a focused set, is the most important part of a good *run*.
 - **The VTT is the highest-value source for the findings the run can't close** (step 4.7) — retracted GM slips, attribution, and facts absent from every doc. Prep makes the check smart; the transcript makes the *review* decisive.
 - **Different document classes fail differently, and the run should be shaped accordingly.** A **first-pass recap** fails on *names* — transcription garbles, misspellings, mis-titles — and prep plus the glossaries catch most of it. An **enhanced recap** inherits those fixes clean and fails instead on *numbers, attribution and ordering*, none of which any grounding doc records. A **backfilled old chapter** (a first-pass recap of a session from long ago, typically part of a sweep to fix historical data) fails on names *and* attribution, usually has **no prep at all**, and generates a large class of false positives where the check compares a young party against grounding docs describing the present one — in one run 3 of 13 findings were purely that gap, and the two worst real defects (a garble that fused two PCs, and every heal credited to the wrong character) were invisible to the check and came only from a speaker-labelled transcript. On the enhanced class expect the report's hit rate to be poor — in one run **8 of 12 findings could not be applied as written** (7 rejected outright as table-accurate, 1 correct about the contradiction but pointing the wrong way) — and expect the VTT to supply most of the real errors (that same run: six the check could not see, including a heal credited to the wrong PC in four sections). A **scene extraction** (per-scene extraction containing quote blocks) fails on *verbatim quote fidelity and speaker attribution*, which only the transcript settles: the grounding docs record neither the exact words nor who spoke them, so for this class the VTT is not optional either. Say which class you are checking in the manifest, and don't let a low report hit-rate read as "the document was clean."
 - The check is **advisory** — review every suggested fix before applying; never bulk-apply. The report is another LLM's unreviewed output: it can be confidently wrong about which side of a discrepancy is correct, and it can be confidently wrong that a table ruling is a rules violation.
