@@ -103,6 +103,10 @@ instead of quoting a lecture. That is a GM decision, not a default.
 ## Inputs
 
 1. **session dir** — `summaries/<date>/`. Needs `scene_extractions_smoothed/`.
+   Use the nearest ancestor of the selected session containing `.mneme/` as
+   the campaign root. If no session is specified, select the most recent
+   applicable dated session input under that root, asking if ambiguous.
+   If there is no `.mneme/` ancestor, ask for the intended managed session.
    If only `scene_extractions/` exists, run `/voice-smooth` first; do not edit
    the verbatim layer to compensate.
 2. **`config/party.yaml`** — required for the triage signal. See Phase 1.
@@ -305,14 +309,25 @@ will run (and whether it bills: a metered API or a remote endpoint), and wait fo
 the GM's explicit yes before invoking `sd_narrate`. An approved cut authorizes
 the smoothed-layer edit only, never the re-narration.
 
-Everything below applies only when narration already exists.
+Everything below applies only when narration already exists. After approval
+to re-narrate, resolve the party roster through mneme:
+
+```bash
+python3 ~/.claude/skills/_shared/corpus/corpus_files.py party --campaign-dir "$SESSION_DIR"
+```
+
+Set `PARTY_MD` to the absolute path of the returned party roster. If more than
+one returned file qualifies, ask the GM which to use. Stop re-narration if
+the helper refuses, the selected file is missing, or the kind is empty. Do
+not substitute an undeclared file. The smoothed extractions and `plan.md`
+come from the selected session; the YAML configs remain ordinary inputs.
 
 ```bash
 sd_narrate <recap>.md --plan <session>/plan.md \
   --scene-extractions <session>/scene_extractions_smoothed \
   --per-scene-output <session>/narration \
   --scene <N> [<M> ...] \
-  --party docs/party.md --party-config config/party.yaml \
+  --party "$PARTY_MD" --party-config config/party.yaml \
   --players-config config/players.yaml \
   --voice-dir voice --examples examples \
   --prose-mode --reflections --narrate-tokens 3200 \

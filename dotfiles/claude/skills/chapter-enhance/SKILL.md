@@ -10,7 +10,7 @@ description: >
   sessions are treated as leaks. Source typos are surfaced as a fix-at-source
   queue, never silently corrected. Batch runs hold all GM questions to the end
   and present them in one artifact. Invoke as
-  /chapter-enhance [campaign-dir] [chapter-numbers].
+  /chapter-enhance [campaign-dir] [chapter-file ...].
 tools: Read, Bash, Write, Edit, Glob, Grep, AskUserQuestion, Artifact
 ---
 
@@ -40,8 +40,11 @@ proper nouns back to the chapter. **Never run this skill without the verifier.**
 
 ## When NOT to run
 
-If the chapter has a real session workspace with a VTT behind it, prefer that
-workspace's transcript-derived `session-summary.md`. A generated summary sits
+If the chapter has a real session workspace with a VTT behind it, prefer its
+reviewed transcript-derived summary from the `summaries` TOC. Run
+`python3 ~/.claude/skills/_shared/corpus/corpus_files.py summaries --campaign-dir "$CAMPAIGN"`
+and use only returned paths to read reviewed summaries. Stop and report a refusal
+or a missing applicable summary rather than probing alternate summary paths. A generated summary sits
 downstream of the chapter and can only lose or invent relative to it.
 
 **Verify that claim, do not assume it from a directory name.** Session dirs are
@@ -52,18 +55,18 @@ battle and actually covers chapter 8.
 
 ```bash
 # The check that settles it: do the chapter's distinctive NPCs appear?
-grep -ric 'name1\|name2\|name3' summaries/<dir>/*.vtt summaries/<dir>/gm-assist.md
+grep -ric 'name1\|name2\|name3' "$VTT" "$GM_ASSIST"
 ```
 
-Zero hits on names the chapter uses repeatedly means that directory is a
+Use the named candidate recording and gm-assist for this check. Zero hits on names the chapter uses repeatedly means that directory is a
 different session. Say so in the output's provenance line.
 
 ## Procedure
 
 ### 1. Establish sources
 
-- Chapter prose: `docs/chapters/chapter_NN_*.md` — **the only content source.**
-- Style reference: the campaign's newest `summaries/<date>/session-summary.md`.
+- Chapter prose: use the file explicitly named by the GM, or the exact mapping the GM supplied for a batch. Ask for a path when given only a chapter number. This is the only content source.
+- Style reference: pick the latest suitable reviewed chapter from the returned `summaries` paths by chapter, not file modification time. A style reference supplies no facts to the target chapter.
 - `docs/chapter_provenance.md` — tells you which generation model wrote the
   chapter and whether its scene order tracks narrative order (models B and
   later do not always).
@@ -75,8 +78,7 @@ different session. Say so in the output's provenance line.
 
 Take the in-world date from the chapter's own POV headers
 (`## NN.SS <POV> <DD-MM-Month YYYY>`). A chapter spanning two dates gets a
-range: `Date: 03-02 to 07-02 of Taraskh 1495`. Sanity-check it against the
-neighbouring chapters' headers. Do not copy a date from a prior attempt —
+range: `Date: 03-02 to 07-02 of Taraskh 1495`. Use only the named chapter's headers. Do not copy a date from a prior attempt —
 they disagree with each other.
 
 ### 3. Canonical spellings
@@ -120,7 +122,7 @@ evidence> — so the chapter prose is the sole source. Generated <date>.*
 
 ```bash
 python3 ~/.claude/skills/chapter-enhance/verify_enhanced.py \
-    --chapter docs/chapters/chapter_NN_*.md \
+    --chapter "$CHAPTER" \
     --summary <output path>
 ```
 
@@ -147,8 +149,7 @@ When given several chapters:
    `guess`/`guessWhy`, and a keep-verbatim reject.
 
 Typos found in the chapter are reported, never fixed in place, unless the GM
-asks. When they do ask, fix them in `docs/NeverwinterExpansionismandtheNorth.md`
-**and** in the `docs/chapters/` splits in the same pass — the splits are derived
+asks. When they do ask, confirm the precise source bible and split paths with the GM and apply the authorized fixes together — the splits are derived
 from the bible and a re-split will otherwise silently reintroduce or revert the
 change. Verify with an exact-occurrence count on both before and after.
 

@@ -96,13 +96,20 @@ Detect or ask:
 
 1. **VTT path** — from args, or default to the most recent
    `summaries/*/[Gg][Mm][Tt]*.vtt`. List candidates if ambiguous.
-2. **Campaign root** — CWD if it contains `notes/vtt_transcription_corrections.md`,
-   otherwise walk up.
+2. **Campaign root** — use the nearest ancestor of the selected VTT's session
+   directory containing `.mneme/`. Use that root for the glossary and mneme
+   lookup. If there is no such ancestor, stop and report that the session
+   does not belong to a managed campaign. The VTT discovery pattern above
+   selects the raw session input.
 3. **Glossary path** — `<campaign>/notes/vtt_transcription_corrections.md`.
    If missing, abort and tell the user to seed it (this skill assumes a
    glossary already exists in the documented format — see Out of the Abyss
    for the canonical example).
-4. **NPC dossier dir** — `<campaign>/docs/npcs/` if present.
+4. **NPC dossiers** — resolve the campaign's `npcs` kind with the shared
+   `_shared/corpus/corpus_files.py` helper. Phase 1's staging adapter queries it
+   and links only the returned files into scratch for the existing scanners.
+   Stop on refusal and report the reason to the GM. A successful declaration
+   of zero files gives the scanners an empty directory.
 5. **Entity registry — the canonical known-names source.** If
    `<campaign>/docs/entity_registry.yaml` exists, pass it directly via
    `--registry` on **both** scripts (`find_unknowns.py`
@@ -341,19 +348,22 @@ It reports three things that change the rest of the run:
 
 ### Phase 1 — gather candidates (deterministic, no LLM)
 
-Run `find_unknowns.py`, piping into `cluster_unknowns.py`:
+Create `$SCRATCH` for this run, then resolve the dossier files and run
+`find_unknowns.py`, piping into `cluster_unknowns.py`:
 
 ```bash
+NPCS_DIR=$(python3 ~/.claude/skills/vtt-spell-pass/stage_corpus_npcs.py \
+  --campaign-dir "$CAMPAIGN_ROOT" --scratch "$SCRATCH") || exit $?
 python ~/.claude/skills/vtt-spell-pass/find_unknowns.py \
   --vtt <vtt> \
   --glossary <campaign>/notes/vtt_transcription_corrections.md \
-  --npcs-dir <campaign>/docs/npcs \
+  --npcs-dir "$NPCS_DIR" \
   --extra-known <campaign>/notes/proper_nouns_adventure.txt \
   --registry <campaign>/docs/entity_registry.yaml \
   --min-count 1 --skip-before "$TRIM_S" \
 | python ~/.claude/skills/vtt-spell-pass/cluster_unknowns.py \
   --glossary <campaign>/notes/vtt_transcription_corrections.md \
-  --npcs-dir <campaign>/docs/npcs \
+  --npcs-dir "$NPCS_DIR" \
   --extra-known <campaign>/notes/proper_nouns_adventure.txt \
   --registry <campaign>/docs/entity_registry.yaml \
   > "$SCRATCH/clusters.json"
@@ -371,14 +381,12 @@ only then, required-input #5's fallback applies — flatten
 confirmed in required-input #6 (omit the flag if none exist), plus the
 flattened inventory when #5 fell back to it.
 
-**`--npcs-dir`, `--registry` and `--extra-known` are optional, and a path you
-name must exist.** A campaign need not have `docs/npcs/` (`out-of-the-abyss`
-does not): omit `--npcs-dir` from **both** commands when required-input #4
-found no dossier dir. But a path that is passed and does not exist makes
-either script exit 1 (`Error: --npcs-dir path does not exist: …`), because a
-typo there would otherwise drop a whole source of known names without a word.
-Pass the identical set of these flags to both scripts, or the two known sets
-diverge.
+Pass the staged `"$NPCS_DIR"` and the same existing registry/dictionary
+paths to both commands. The adapter runs
+`python3 ~/.claude/skills/_shared/corpus/corpus_files.py npcs --campaign-dir "$CAMPAIGN_ROOT"`
+on each invocation. If mneme refuses, stop. Never substitute an NPC directory
+or a filesystem search. If the corpus declares zero NPC files, pass the empty
+staged directory to both scanners.
 
 `find_unknowns.py` emits the raw unknown-token list with counts and
 contexts. `cluster_unknowns.py` then:
@@ -412,7 +420,7 @@ already said "not a name, ignore" in a prior run.
 
 **Sanity check before continuing:** `find_unknowns.py`'s
 `known_names_count` should be in the hundreds for a mature campaign. If
-it's <50 the glossary or `docs/npcs/` isn't being read correctly —
+it's <50 the glossary or staged NPC files may not be read correctly —
 investigate before bothering the user with hundreds of false positives.
 If `--registry` was passed, also check `registry_names_count` is nonzero
 (0 with a real registry file usually means the wrong path was passed, or
@@ -430,10 +438,10 @@ python ~/.claude/skills/vtt-spell-pass/apply_replacements.py \
   --vtt <vtt> --glossary <glossary> --output "$SCRATCH/preview_current.vtt"
 python ~/.claude/skills/vtt-spell-pass/find_unknowns.py \
   --vtt "$SCRATCH/preview_current.vtt" --glossary <glossary> \
-  --npcs-dir <npcs> --extra-known <dicts> --registry <registry> --min-count 1 \
+  --npcs-dir "$NPCS_DIR" --extra-known <dicts> --registry <registry> --min-count 1 \
   --skip-before "$TRIM_S" \
 | python ~/.claude/skills/vtt-spell-pass/cluster_unknowns.py \
-  --glossary <glossary> --npcs-dir <npcs> --extra-known <dicts> --registry <registry>
+  --glossary <glossary> --npcs-dir "$NPCS_DIR" --extra-known <dicts> --registry <registry>
 ```
 
 Many survivors are **false residuals**: multi-word capitalised runs whose
@@ -1135,9 +1143,10 @@ input changes, e.g. after a late cue ruling in either skill.
 For many chapters at once, the deterministic half is scripted so every agent
 computes the same residual:
 
-- `batch/batch_scan.py --campaign-dir <c> --dir <chapter> --scratch <s> [--npcs-dir <d>]`
-  runs Phase 0, Phase 1 (apply then re-scan) and the sibling lookups for one
-  chapter, and writes `<batch-dir>/<chapter>/scan.json`.
+- `batch/batch_scan.py --campaign-dir <c> --dir <chapter> --scratch <s>`
+  resolves the declared NPC files through the same staging adapter, runs
+  Phase 0, Phase 1 (apply then re-scan) and the sibling lookups for one chapter,
+  and writes `<batch-dir>/<chapter>/scan.json`.
 - An agent per chapter fills in judgments per `batch/AGENT_BRIEF.md` and writes
   `proposals.json` beside it.
 - `batch/merge_proposals.py --campaign-dir <c> --wave <n>` merges a wave into one

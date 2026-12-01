@@ -16,26 +16,25 @@ This is an experimental pass. The user is trying it a few times to decide if it'
 
 ### 1. Locate the session directory
 
-If the user passed a path argument, use it. Otherwise:
-- Run `pwd` to confirm CWD is a campaign workspace (contains `docs/`, `summaries/`, `config.yaml`).
-- List recent session directories: `ls -t summaries/ | head -10`
-- Ask: "Which session — pass the path under `summaries/` (e.g. `summaries/20260512`)?"
+Use the named session path. If it is absent, list recent session directories with `ls -td -- summaries/*/ | head -10` and ask which session to check before reading any files there. Confirm the campaign root as `CAMPAIGN`. The selected session's gm-assist and transcript are explicit inputs.
 
 The session dir should contain `gm-assist.md` and a `.vtt` transcript. Confirm both exist before continuing.
 
 ### 2. Run enhance_summary (with built-in pre-flight)
+
+Run `python3 ~/.claude/skills/_shared/corpus/corpus_files.py party --campaign-dir "$CAMPAIGN"` from the selected campaign. Use the unique returned path with the basename `party.md` as `PARTY`. If the helper refuses or no unique applicable path is returned, stop and report it. Never substitute a hardcoded path or directory search.
 
 ```bash
 python ~/src/CampaignGenerator-unified-pipeline/enhance_summary.py \
   <session-dir>/<vtt-file>.vtt \
   --gmassist <session-dir>/gm-assist.md \
   --output <session-dir>/session-summary.md \
-  --party docs/party.md \
+  --party "$PARTY" \
   --gm-player <gm-name> \
   --batch
 ```
 
-Pass `--party docs/party.md` and `--gm-player <name>` whenever they're available — they enable the wrong-VTT pre-flight inside `enhance_summary.py` itself (aborts with exit 2 if no VTT line starts with any expected display name, before submitting). The GM display name is whatever they appear as in Zoom (e.g. `Kostadis`).
+Pass `--party "$PARTY"` and `--gm-player <name>` whenever they're available — they enable the wrong-VTT pre-flight inside `enhance_summary.py` itself (aborts with exit 2 if no VTT line starts with any expected display name, before submitting). The GM display name is whatever they appear as in Zoom (e.g. `Kostadis`).
 
 `--batch` is the default for cost reasons (50% off list price). Block-and-poll mode is fine — the call is one cached request, so it returns quickly. If the user explicitly wants the live streaming path, drop `--batch`.
 
@@ -49,7 +48,7 @@ Delegate to the existing `/consistency-check` skill rather than reimplementing. 
 
 > Enrichment done. Running `/consistency-check <session-dir>/session-summary.md` next.
 
-Then invoke the consistency-check skill workflow on that file. That skill handles the session-prep step (REQUIRED — do not skip), the `--context docs/party.md` wiring, and the report presentation. Don't shortcut its session-prep prompt; the value of this pass collapses without prep.
+Then invoke the consistency-check skill workflow on that file. That skill handles the session-prep step (REQUIRED — do not skip), the corpus-resolved party context (the same `PARTY` path for `--context`), and the report presentation. Don't shortcut its session-prep prompt; the value of this pass collapses without prep.
 
 ### 4. Present findings and pause
 

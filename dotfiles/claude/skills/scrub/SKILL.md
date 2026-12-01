@@ -101,16 +101,25 @@ first line of defence for the one failure this skill was built to prevent.
 
 Detect or ask:
 
-1. **Campaign dir** — CWD if it contains `docs/party.md`, else walk up, else
-   ask. All state lives under `<campaign>/notes/`.
+1. **Campaign dir** — from the explicit narration target, walk up to the
+   nearest ancestor containing `.mneme/`. When no target was provided, start
+   from CWD to choose the campaign, then select the narration input below.
+   Ask for the intended managed campaign if there is no such ancestor. All
+   state lives under `<campaign>/notes/`.
 2. **Narration target** — from the invocation arg, else default to
    `summaries/<most-recent-date>/narration/` in the campaign. Accepts a
    single `session_doc_scene_*.md` file or a directory (every
    `session_doc_scene_*.md` in it, excluding `.scrubbed.md` and
    `.knobs.json`). List candidates if ambiguous.
-3. **`docs/party.md`** — sourced for real player names (the "Player: X"
-   line per character). Pass as `--party-md` to `find_residue.py`. If
-   missing, proceed without player-name detection and say so.
+3. **Party roster** — from the campaign root, run
+   `python3 ~/.claude/skills/_shared/corpus/corpus_files.py party --campaign-dir "$CAMPAIGN_ROOT"`.
+   Use the returned roster for real player names (the "Player: X" line per
+   character). Set `PARTY_MD` to its absolute path and pass it to
+   `find_residue.py`. If several returned files qualify as the roster, ask the
+   GM which to use. If mneme refuses or the selected path is missing, stop and
+   report it without searching fallback paths. If mneme successfully declares
+   zero files, omit `--party-md`, proceed without player-name detection,
+   and say so.
 4. **State file** — `<campaign>/notes/.scrub_state.json`. Created on first
    run via `state.py`.
 5. **Register policy** — `<campaign>/notes/scrub_register_policy.md`. The
@@ -193,7 +202,7 @@ Then scan the *preview* (not the original) for the true residual:
 ```bash
 python ~/.claude/skills/scrub/find_residue.py \
   --file /tmp/scrub_preview.md \
-  --party-md <campaign>/docs/party.md \
+  --party-md "$PARTY_MD" \
   --state <campaign>/notes/.scrub_state.json \
   [--protect <campaign>/notes/scrub_protect.txt] \
   > /tmp/scrub_candidates.json

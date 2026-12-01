@@ -17,12 +17,12 @@ Exit status is non-zero if any chapter fails a hard check (missing file, gate,
 ratio >= 1.0, or a fabricated quote), so this can gate a loop.
 
 Usage:
-  verify_summaries.py --campaign-dir DIR [--summaries-dir summaries/haiku]
-                      [--chapters-glob 'docs/chapters/chapter_*.md']
+  verify_summaries.py --campaign-dir DIR --plan PLAN.json
                       [--repo <CampaignGenerator checkout>]
 """
 import argparse
 import difflib
+import json
 import os
 import re
 import sys
@@ -95,8 +95,7 @@ def anchor(scene_text, chap_loose):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--campaign-dir', required=True)
-    ap.add_argument('--summaries-dir', default='summaries/haiku')
-    ap.add_argument('--chapters-glob', default='docs/chapters/chapter_*.md')
+    ap.add_argument('--plan', type=Path, required=True, help='JSON array of named chapter and output paths')
     ap.add_argument('--repo', default=None,
                     help='CampaignGenerator checkout, for campaignlib.textproc '
                          '(default: $CAMPAIGNGENERATOR_DIR, ~/src/CampaignGenerator or ~/CampaignGenerator)')
@@ -116,42 +115,29 @@ def main():
               f"skipping the h3-chunk check", file=sys.stderr)
 
     root = Path(args.campaign_dir)
-    chapters = {}
-    for f in sorted(root.glob(args.chapters_glob)):
-        m = re.search(r'chapter_(\d+)', f.name)
-        if m:
-            chapters.setdefault(int(m.group(1)), f)
-
-    summaries, dupes = {}, {}
-    for d in sorted((root / args.summaries_dir).glob('*/')):
-        m = re.match(r'0*(\d+)', d.name)
-        p = d / 'session-summary.md'
-        if m and p.exists():
-            dupes.setdefault(int(m.group(1)), []).append(p)
-            summaries[int(m.group(1))] = p
-
-    if not summaries:
-        print(f"no summaries under {root / args.summaries_dir}", file=sys.stderr)
-        return 2
-
-    # Two dirs for one chapter index means a stale leftover (usually a
-    # pre-spelling-fix slug). Silently picking one would verify the wrong file
-    # and report a clean run — refuse instead.
-    collisions = {k: v for k, v in dupes.items() if len(v) > 1}
-    if collisions:
-        print("DUPLICATE SUMMARY DIRECTORIES — resolve before verifying:", file=sys.stderr)
-        for k, v in sorted(collisions.items()):
-            print(f"  chapter {k}:", file=sys.stderr)
-            for p in v:
-                print(f"    {p.parent.relative_to(root)}", file=sys.stderr)
+    try:
+        plan = json.loads(args.plan.read_text(encoding="utf-8"))
+        if not isinstance(plan, list) or not plan:
+            raise ValueError("expected a nonempty JSON array")
+        chapters, summaries, paths = {}, {}, set()
+        for entry in plan:
+            ch = entry["ch"]
+            if type(ch) is not int or ch < 1 or ch in chapters:
+                raise ValueError(f"invalid or duplicate chapter index: {ch}")
+            source = (root / entry["chapter"]).resolve()
+            output = (root / entry["out"]).resolve()
+            for path in (source, output):
+                if path in paths or not path.is_file():
+                    raise ValueError(f"missing or repeated file: {path}")
+                paths.add(path)
+            chapters[ch], summaries[ch] = source, output
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        print(f"invalid verification plan: {error}", file=sys.stderr)
         return 2
 
     rows, fabs, novels = [], [], []
     for ch in sorted(summaries):
         out = summaries[ch]
-        if ch not in chapters:
-            rows.append(dict(ch=ch, err=f'NO SOURCE CHAPTER for index {ch}'))
-            continue
         ctext = chapters[ch].read_text(errors='replace')
         cl, cw = loose(ctext), len(ctext.split())
         t = out.read_text(errors='replace')

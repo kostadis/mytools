@@ -130,18 +130,22 @@ entity.
 
 ### Phase 0 — Pre-flight
 
-1. Resolve the campaign dir; confirm `docs/entity_registry.yaml` exists.
-2. **Check for `docs/party.yaml` (or `config/party.yaml`) — do not assume it exists.**
+1. Resolve the campaign dir and confirm `docs/entity_registry.yaml` exists. On every invocation resolve the campaign context:
+
+   ```bash
+   python3 ~/.claude/skills/_shared/corpus/corpus_files.py party grounding npcs --campaign-dir "$campaign_dir"
+   ```
+
+   Use the third tab-separated field of each file row as its absolute path. A declared empty kind supplies no evidence. On a nonzero exit, stop and report the refusal. Registry, roster configuration, queue, review state and ensemble fact inputs are read directly.
+2. **Check for the registry CLI’s `config/party.yaml` roster.**
    `triage-candidates` only excludes PC/sidekick names if this file is present
    (`campaignlib.party.load_pc_names`); nothing bootstraps it automatically. If
    it's missing, generating the queue anyway will surface every PC/sidekick
    name (first name, full name, and any title/surname fragment separately —
    see the note in Phase 1) on *every* run, forever, not just this one. Before
    generating the queue:
-   - Look for a source of campaign-original names: a module-inventory-style
-     glossary's "campaign-original names" appendix, `docs/party.md`, or ask the
-     GM directly.
-   - Build `docs/party.yaml` as `characters: [{name: "..."}, ...]`. **List every
+   - Read the party prose from the returned party paths, or ask the GM for the names.
+   - Build `config/party.yaml` as `characters: [{name: "..."}, ...]`. **List every
      surface form separately**, not just the full name — `Registry.known_names()`
      applies a multi-word first-token expansion to *registry* entities but
      **not** to `party.yaml` names passed in via `extra`, so `"Zenvon Foreput"`
@@ -168,9 +172,9 @@ entity.
 4. **Generate a fresh queue** (do not reuse a stale one — the registry may have
    changed since last run):
    ```bash
-   python registry.py triage-candidates <campaign-dir> --out <campaign-dir>/docs/.triage_queue.json [--bible path/to/bible.md] [--min-count 2]
+   python3 ~/.claude/skills/entity-triage/triage_queue.py "$campaign_dir" --out "$campaign_dir/docs/.triage_queue.json" --min-count 2
    ```
-   Run from the campaign workspace (config auto-detects). `--min-count 2` is a
+   Use the Python environment with CampaignGenerator’s dependencies. The adapter invokes the upstream candidate generator from `~/src/CampaignGenerator`; pass `--campaign-generator PATH` for another checkout. It prefers ensemble merges. Without merges it resolves the `summaries` kind, includes reviewed summaries and the session scene-extraction intermediates, and preserves source paths in the queue. On a refusal stop before loading an older queue. Add `--bible PATH` only for a source supplied explicitly by the GM. `--min-count 2` is a
    good default to drop one-off mentions; confirm with the GM if the queue is
    huge or tiny. Both `.triage_queue.json` and `.entity_triage_state.json` are
    transient/local — suggest gitignoring them.
@@ -269,9 +273,7 @@ entity**, ask its type in a follow-up (see Phase 3c).
 One candidate at a time, like `ensemble-alias-review`:
 
 1. **Gather context.** Look up both the candidate `S` and its `near_miss` name
-   `N` in campaign docs (use the `mcp__campaign__*` tools if connected —
-   `grounded_search`, `quick_search`, `search_document` — else read
-   `docs/world_state.md`, `docs/planning.md`, dossiers). Note the 5etools verdict.
+   `N` in the declared grounding documents and NPC dossiers. Check PC spellings against the declared party prose. Note the 5etools verdict.
 2. **Recommend**, with reasoning and a confidence level:
    ```
    ## "Ilvarra" vs registry "Ilvara Mizzrym"  (near-miss ratio 0.91)

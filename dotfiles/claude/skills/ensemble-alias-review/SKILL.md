@@ -5,7 +5,7 @@ description: >
   conversationally. Claude looks up each candidate in campaign docs, gives a recommendation with reasoning,
   and the user confirms or overrides. Decisions persist to .alias_decisions.json after each group.
   Invoke as /ensemble-alias-review [campaign-dir].
-tools: Read, Bash, Write, mcp__campaign__grounded_search, mcp__campaign__query_lore, mcp__campaign__search_document, mcp__campaign__quick_search, mcp__campaign__read_document
+tools: Read, Bash, Write
 ---
 
 # Ensemble Alias Review
@@ -23,7 +23,13 @@ This skill replaces that prompt loop with a conversational pass where Claude rea
 
 ## Locating files
 
-**Ensemble dir:** `docs/ensemble/` relative to the campaign root. If not in a Phandalin session, ask.
+**Ensemble dir:** `docs/ensemble/` relative to the selected campaign root. Get the campaign context paths before opening the review:
+
+```bash
+python3 ~/.claude/skills/_shared/corpus/corpus_files.py party grounding npcs summaries --campaign-dir "$campaign_dir"
+```
+
+Use the absolute path in the third tab-separated field of each file row. Keep each kind's trust label with the evidence. If the helper exits nonzero, stop and report its refusal. A declared empty kind contributes no evidence. The ensemble dossiers, decisions and VTT correction notes below are working inputs and can be read directly.
 
 Key files:
 - `docs/ensemble/.alias_decisions.json` — persisted decisions (read at start, write after each decision)
@@ -51,15 +57,7 @@ entity actually does in the campaign.
 
 ### Step 2: Campaign context lookup
 
-Search campaign docs to resolve the ambiguity. Use these tools as needed:
-
-- `mcp__campaign__grounded_search` — "Who is [name]?" or "What is [name]?"  
-- `mcp__campaign__query_lore` — deeper lore questions if quick_search is thin  
-- `mcp__campaign__search_document` — look for mentions by chapter range  
-- `mcp__campaign__quick_search` — fast name lookup  
-
-Run as many queries as needed; don't present a recommendation based only on dossier content when
-campaign docs can settle it.
+Search for both spellings in the returned party prose, grounding documents and NPC dossiers. For a disputed event, search the reviewed session summaries within the returned summary paths, using the dossiers' chapter range to narrow the search. Cite the matching file and chapter in your reasoning. If the declared files and the working inputs cannot resolve the identity, present the uncertainty to the GM.
 
 ### Step 3: Recommendation
 
@@ -117,7 +115,7 @@ Then move to the next group.
 - `Sister Kaella` / `Sister Kayla` / `Sister Kella` — almost certainly same NPC, pick the form with the
   most facts. Cross-check `notes/vtt_transcription_corrections.md` and `notes/vtt_known_additions.md`.
 - `Valphine` / `Valphine Sortorra` — player character; canonical is the party doc spelling.
-- Party PCs always win on canonical name: check `docs/party.md` for the authoritative spelling.
+- Party PCs always win on canonical name: check the declared party prose for the authoritative spelling.
 
 **Generic labels that cluster with real entities** (almost always reject):
 - `Narrator` / `The narrator` — these are VTT artifacts; reject (not a real entity to alias).

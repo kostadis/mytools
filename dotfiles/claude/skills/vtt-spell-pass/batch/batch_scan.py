@@ -19,7 +19,7 @@ each other -- silently, between one agent's apply and its re-scan.
 
 Usage:
     batch_scan.py --campaign-dir <campaign> --dir 20250812-chapter-08 \
-        --scratch /path/to/scratch [--npcs-dir <campaign>/notes/npcs]
+        --scratch /path/to/scratch
 
 Run data (manifest.json, known_flat.txt, one directory per chapter) lives in
 the campaign under --batch-dir (default <campaign>/notes/spell_pass_batch);
@@ -68,8 +68,6 @@ def main() -> int:
     ap.add_argument("--campaign-dir", required=True, type=Path)
     ap.add_argument("--batch-dir", type=Path,
                     help="run data (default: <campaign>/notes/spell_pass_batch)")
-    ap.add_argument("--npcs-dir", type=Path,
-                    help="NPC dossier dir; omit if the campaign has none")
     ap.add_argument("--dir", required=True)
     ap.add_argument("--scratch", required=True, type=Path)
     args = ap.parse_args()
@@ -95,6 +93,15 @@ def main() -> int:
     work = args.scratch / args.dir
     work.mkdir(parents=True, exist_ok=True)
 
+    try:
+        npcs_dir = run([
+            PY, str(SP / "stage_corpus_npcs.py"),
+            "--campaign-dir", str(CAMP), "--scratch", str(work),
+        ]).strip()
+    except RuntimeError as exc:
+        print(exc, file=sys.stderr)
+        return 2
+
     # --- Phase 0 -----------------------------------------------------------
     phase0 = json.loads(run([
         PY, str(SP / "prepare_input.py"), "--input", str(target),
@@ -107,9 +114,8 @@ def main() -> int:
         return 3
 
     scan = work / "scan.txt"
-    known = ["--glossary", str(GLOSSARY), "--extra-known", str(KNOWN_FLAT)]
-    if args.npcs_dir:
-        known += ["--npcs-dir", str(args.npcs_dir)]
+    known = ["--glossary", str(GLOSSARY), "--extra-known", str(KNOWN_FLAT),
+             "--npcs-dir", npcs_dir]
 
     # --- Phase 1: collapse the set first, then re-scan ----------------------
     preview = work / "preview.txt"

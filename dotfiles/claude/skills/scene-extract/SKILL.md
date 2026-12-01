@@ -16,12 +16,12 @@ The one precision decision left is **whether the saved mapping fits this recordi
 
 ### 1. Locate the session and its inputs
 
-If the user passed a path, use it. Otherwise `pwd` to confirm a campaign workspace (`docs/`, `summaries/`, `config/`), then `ls -t summaries/ | head -10` and ask which session.
+Use the named session directory. If none is named, list recent session directories with `ls -td -- summaries/*/ | head -10` and ask which one to use before reading any files there. Resolve the selected campaign root as `CAMPAIGN`. Run `python3 ~/.claude/skills/_shared/corpus/corpus_files.py party --campaign-dir "$CAMPAIGN"` from the selected campaign. Use the unique returned path with the basename `party.md` as `PARTY`. If the helper refuses or no unique applicable path is returned, stop and report it. Never substitute a hardcoded path or directory search.
 
 Confirm these exist before continuing, and use absolute paths for all of them:
 - the VTT — the exact transcript the summary was generated from (prefer `*.cleaned.vtt` over the raw Zoom file; if several are plausible, check the Stage 1 log in `<session>/logs/`)
-- `session-summary.md` with a `## Scenes` section
-- `docs/party.md`, `config/party.yaml`, `config/players.yaml` (or a session-local `players.session.yaml` handed over by `/session-doc-run`)
+- the named session's Stage 1 `session-summary.md` with a `## Scenes` section, paired with that VTT. This is the explicit staged input for this run. A different reviewed corpus summary is not a substitute.
+- `PARTY` from mneme, `config/party.yaml`, `config/players.yaml` (or a session-local `players.session.yaml` handed over by `/session-doc-run`)
 - `config/session_doc.yaml`
 
 A workspace may have no root `config.yaml`, only `config/` — see `/session-doc-run` "Config resolution".
@@ -116,7 +116,7 @@ Never hand-rewrite the VTT, and never reach for `--allow-speaker-mismatch` to ge
 
 ### 6. Run
 
-State what goes where before you run: the transcript, `session-summary.md`, and the party context (`party.md` and, with `--dossier-dir`, the NPC dossiers) go to the chosen backend. Name the backend. If a permission prompt or the GM rejects the transmission, report the block and ask — do not route around it.
+State what goes where before you run: the transcript, `session-summary.md`, and the mneme-resolved party prose context go to the chosen backend. Name the backend. If a permission prompt or the GM rejects the transmission, report the block and ask — do not route around it.
 
 The saved-mapping rewrite normalizes labels; it does **not** tell the model who voices whom. There is no flag that transmits an arbitrary shared-voice map. Do not invent one, and **never smuggle the voicing map into the model prompt** by editing the summary, the VTT, or the NPC dossiers. If the GM wants the voicing map to inform generation, that is a CampaignGenerator change — stop and say so.
 
@@ -125,7 +125,7 @@ nohup "$(command -v scene_extract)" <abs vtt> \
   --summary <session>/session-summary.md \
   --output-dir <session>/<raw dir from step 2> \
   --backend claude-code \
-  --party <campaign>/docs/party.md \
+  --party "$PARTY" \
   --party-config <campaign>/config/party.yaml \
   --players-config <campaign>/config/players.yaml \
   --max-tokens 32000 \
