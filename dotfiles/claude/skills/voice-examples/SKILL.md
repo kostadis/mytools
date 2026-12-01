@@ -6,7 +6,7 @@ tools: Read, Glob, Grep, Bash, Agent, Write
 
 # Per-Character Voice Examples Generator
 
-Create `examples/<firstname>.md` files for `session_doc.py` Phase 1 per-character example routing. Each file contains verbatim passages from the campaign's existing prose where **that specific character** carries the POV, dialogue, or emotional weight.
+Create `examples/<firstname>.md` files for `session_doc.py` Phase 1 per-character example routing. Each file contains verbatim passages from the campaign's declared session summaries where **that specific character** carries the POV, dialogue, or emotional weight.
 
 ## What This Is For
 
@@ -22,24 +22,26 @@ Before starting, ask for or detect:
 
 1. **Character roster** — names to generate examples for (from `/voice-examples <names>` arg, or ask). Multi-name is common: `Thistl, Orsik, Vardis, Unla Key`.
 2. **Campaign directory** — detect from CWD or ask. Output goes to `<campaign>/examples/`.
-3. **Source material** — where the campaign's existing prose lives. Common locations:
-   - `<campaign>/docs/chapters/` — a multi-chapter campaign bible (one file per chapter)
-   - `<campaign>/summaries/` — per-session narrative summaries
-   - A single large `summaries.md`
-   Glob the campaign root for `chapter_*.md`, `summary_*.md`, or ask.
+3. **Source material** — run the helper against the selected campaign on every invocation:
+
+   ```bash
+   python3 ~/.claude/skills/_shared/corpus/corpus_files.py summaries --campaign-dir "$campaign_dir"
+   ```
+
+   On a nonzero exit, stop and show the refusal. On success, take the absolute path from the third tab-separated field of each file row. Within those paths, select reviewed Markdown session summaries. Check the chapter/session title and scene content when the name is ambiguous. Exclude operational files (including nested delta reports, drafts, manifests and run records), chapter prose and examples. If there are no eligible summaries, report that and stop before writing examples.
 
 ## Workflow
 
 ### Phase 1: Survey the source per character
 
-For each character in the roster, use a Grep + Read pass to locate passages where they are central:
+For each character in the roster, search and read only the selected summary files to locate passages where they are central:
 
 - **POV markers**: `### {Name}` or `#### {Name}` headings (some campaigns use sub-headings per POV)
 - **First-person attribution**: `I {verb}` lines clearly belonging to this character — usually adjacent to their heading
 - **Dialogue attribution**: `"..." {Name} said`, `"..." {Name} replied`, or speaker labels like `**{Name}:**`
 - **Direct address**: passages where the prose names the character repeatedly (3+ times in a paragraph) — usually signals they're the scene's focus
 
-For long source trees (e.g. 80+ chapter files), spawn parallel Explore agents — one per character — to keep context lean. Hand each agent a short brief: the character name, the chapters dir path, what to look for, what *not* to do (don't summarise, don't rewrite, just locate and return passage boundaries).
+For long summary lists (e.g. 80+ sessions), spawn parallel Explore agents — one per character — to keep context lean. Hand each agent a short brief: the character name, the exact list of selected summary paths, what to look for, what *not* to do (don't summarise, don't rewrite, just locate and return passage boundaries).
 
 ### Phase 2: Select 3–5 passages per character that span their range
 

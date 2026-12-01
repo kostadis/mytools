@@ -103,10 +103,10 @@ How that repo works:
 - `entity-triage` — rules on the UNKNOWN-surface-form queue from `registry.py triage-candidates`; writes to `docs/entity_registry.yaml`.
 - `ensemble-alias-review` — resolves undecided alias groups with campaign-lore context, one at a time.
 - `ensemble-type-merge` — merges dossiers for one entity extracted under multiple `(type, subject)` keys.
-- `dossier-merge` — dedupes NPC dossiers in `docs/npcs/`.
+- `dossier-merge` — retirement notice that points to the reviewed NPC lineage and publication workflows.
 - `summary-native-npc-delta` — updates summary-native NPC dossiers from one newly reviewed chapter instead of rescanning the campaign: carries published history forward byte-for-byte, appends only material new facts, drafts dossiers for newly established NPCs, and publishes through native verification, a GM review and exact-draft signoffs. Ported from a Codex original.
 - `module-inventory` — extracts a proper-noun inventory from a module's source (prose bible or 5etools JSON).
-- `mempalace-campaign` — sets up MemPalace semantic search over a campaign workspace.
+- `mempalace-campaign` — points to `mneme mp bringup` for campaign search.
 - `campaign-recall` — answers a question from the session summaries via zvec-grep, returning verbatim source with provenance instead of paraphrase. Supplies the two things vector search structurally cannot: chronological order (from the `NNN[a]-` filename prefix, which is not in the embeddings) and the ability to report that something is *not recorded* — the absence check is verified against a positive control, because a broken one fails toward a confident false negative.
 
 **RPG book tooling:**
@@ -145,7 +145,7 @@ Agent files use Claude Code's subagent frontmatter format (name, description, to
 - Skills are discovered by filename: `claude/skills/<skill-name>/SKILL.md`. The frontmatter `description` is what Claude Code shows to the model when deciding whether the skill is relevant — keep it specific and trigger-word-rich.
 - `allowed-tools` / `tools` in frontmatter is an allowlist. Skills that gate on the user need `AskUserQuestion`; skills that shell out to their helper scripts need `Bash`.
 - `argument-hint` is user-facing; `$ARGUMENTS` at the bottom of the skill body is where the user's invocation text gets substituted.
-- Sixteen skills ship **helper Python scripts** next to `SKILL.md` — `vtt-spell-pass` (10), `scrub` (5), `speaker-attribution` (5), `dossier-merge`, `ensemble-type-merge`, `module-inventory`, `registry-cleanup`, `no-mech`, `remove-recap`, `transcript-rebuild` (2 each), and `campaign-chapter-review`, `chapter-enhance`, `chapter-summarise`, `dialogue-edit`, `speaker-attribution-text`, `staged-consistency` (1 each). These are the deterministic halves of the propose/apply split; the SKILL.md invokes them by path. Keep script and prose in sync when changing either.
+- Several skills ship **helper Python scripts** next to `SKILL.md` — `vtt-spell-pass` (10), `scrub` (5), `speaker-attribution` (5), `ensemble-type-merge`, `module-inventory`, `registry-cleanup`, `no-mech`, `remove-recap`, `transcript-rebuild` (2 each), and `campaign-chapter-review`, `chapter-enhance`, `chapter-summarise`, `dialogue-edit`, `speaker-attribution-text`, `staged-consistency` (1 each). These are the deterministic halves of the propose/apply split; the SKILL.md invokes them by path. Keep script and prose in sync when changing either.
 - Some skill files are shared with the Codex copies in `codex/skills/` and must stay byte-identical; `skill-sync.txt` lists them. After changing one, port it to the other copy and run `./check-skill-sync.sh` (exit 1 on drift).
 - One skill also ships **tests**: `dialogue-edit/tests/`. Run them with `python3 -m pytest tests/ -q` from the skill directory. It is the only local check in this repo — everything else is verified by starting a fresh session and invoking the skill.
 - There is nothing to "run" or "test" locally. Because `~/.claude/skills` is a directory symlink, an edit here is live in the next session — start a fresh Claude Code session and invoke the skill.

@@ -123,6 +123,8 @@ scripts: a workspace may have **no root `config.yaml`**, only `config/`. The
 ls <campaign>/config/          # party.yaml players.yaml session_doc.yaml
 ```
 
+Run `python3 ~/.claude/skills/_shared/corpus/corpus_files.py party --campaign-dir "$CAMPAIGN"` from the selected campaign. Use the unique returned path with the basename `party.md` as `PARTY`. If the helper refuses or no unique applicable path is returned, stop and report it. Never substitute a hardcoded path or directory search. The session-local `gm-assist.md`, player override and intermediate stage outputs are named run inputs.
+
 Pass absolute paths for everything. Read `config/session_doc.yaml` before
 running — `paths.scene_extractions_dir` is the authority for where Stage 2
 writes, and it does **not** always match what other skills grep for
@@ -138,7 +140,7 @@ completion and shows you nothing:
 ```bash
 nohup python -m session_doc.enhance_summary <vtt> \
   --gmassist <abs>/gm-assist.md --output <abs>/session-summary.md \
-  --party <abs>/docs/party.md --party-config <abs>/config/party.yaml \
+  --party "$PARTY" --party-config <abs>/config/party.yaml \
   --players-config <abs>/<session>/players.session.yaml \
   --backend claude-code > stage1.log 2>&1 &
 ```

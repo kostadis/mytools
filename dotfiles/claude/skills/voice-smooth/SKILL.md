@@ -109,7 +109,13 @@ That pass is where **proper nouns** get settled, because it rules against the gl
 - **A PC in scope with no resolved spec is a STOP, not a flag.** If the pre-flight reports a PC who declares no `voice:` entry, or who declares a file that is missing, stop before smoothing any of that character's lines and ask the GM, naming which of the two failures it is (from the pre-flight, not from a failed filename guess): **proceed plainly** for that character this session (clean, readable, no invented voice — record the ruling in the manifest), **write a voice file first** (`/voice-file`, then declare it in `party.yaml` and re-run the pre-flight), or **skip** that character's lines in this pass (they stay out of the smoothed layer until a later run). Do not pick one yourself, and do not keep smoothing other characters on the assumption the answer will be "plainly" — an unanswered question is not a ruling.
 - Speakers with no voice file:
   - **GM** (narration / OOC / rules) → render as clean, plain GM prose; do not invent a voice.
-  - **GM as <NPC>** → draw the NPC's characterization from its dossier (`docs/npcs/`) **or the session prep docs** (`notes/session_prep/`, `notes/sessions/`) if either gives you one, else a neutral, readable rendering. Never flatten a distinctive NPC into GM-neutral when a source gives you a voice — this run rendered Kalan (precise, professorial), Bookwyrm (compliment-as-warning, maternal-turned-glacial), Grygum (warm-as-method reassurance), and Daral (effusive) from prep/dossier characterization, not from PC voice files.
+  - **GM as <NPC>** → use a matching dossier or prep file returned by
+    `python3 ~/.claude/skills/_shared/corpus/corpus_files.py npcs prep --campaign-dir "$SESSION_DIR"`.
+    Resolve the campaign from the selected session. Read only returned files
+    relevant to this speaker and scene. Stop and report a helper refusal to
+    the GM without searching fallback directories. After a successful lookup,
+    use a neutral, readable rendering if the listed files have no matching
+    characterization. Never flatten a distinctive NPC into GM-neutral when a source gives you a voice — this run rendered Kalan (precise, professorial), Bookwyrm (compliment-as-warning, maternal-turned-glacial), Grygum (warm-as-method reassurance), and Daral (effusive) from prep/dossier characterization, not from PC voice files.
 
 ### 1.5. Survey the whole scene set before smoothing any of it
 

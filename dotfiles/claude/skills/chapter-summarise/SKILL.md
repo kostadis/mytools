@@ -10,7 +10,7 @@ description: >
   every output is then checked by a deterministic verifier that the GM reviews —
   the model's self-report is never the gate. Surfaces chapter typos and name
   drift as a fix-at-source queue rather than papering over them. Invoke as
-  /chapter-summarise [campaign-dir] [chapter-range].
+  /chapter-summarise [campaign-dir] [chapter-file ...].
 tools: Read, Bash, Write, Edit, Glob, Grep, Agent, AskUserQuestion
 ---
 
@@ -26,7 +26,10 @@ Resolve the actual summary writer before generation. Use Astra (gpt-6.2-astra) o
 
 Use this route when a chapter has Zoom meeting summaries but no usable recording or transcript. Deliver the session’s normal `session-summary.md`. Preserve an existing draft before replacement. The chapter-prose-only spec, prose directory layout and compression target below apply to the chapter-prose route.
 
-1. Inventory every Zoom export, identify the primary account and compare the others for unique details and speaker-labelled Q&A. Preserve the originals. Apply the campaign spell glossary to cleaned copies of **each** export, review uncertain names with the GM, and use confirmed GM/character labels in the deliverable.
+Resolve the campaign root as `CAMPAIGN`. Supply the Zoom exports, glossary and stat blocks as named inputs. For continuity, run
+`python3 ~/.claude/skills/_shared/corpus/corpus_files.py prep summaries --campaign-dir "$CAMPAIGN"`. Pick relevant prep and the previous played chapter only from the respective results. If the helper refuses or the required paths are absent, stop and report it. Do not substitute a filesystem search.
+
+1. Inventory every named Zoom export, identify the primary account and compare the others for unique details and speaker-labelled Q&A. Preserve the originals. Apply the campaign spell glossary to cleaned copies of **each** export, review uncertain names with the GM, and use confirmed GM/character labels in the deliverable.
 2. Read the relevant session prep, stat blocks and previous played chapter. Use them for identities, allegiances, action names and continuity. Establish events and outcomes from the Zoom accounts and explicit GM memory. Flag consequential conflicts. Treat duplicated Zoom text as one account and proposed prep dialogue as unplayed unless independently confirmed.
 3. Agree on topic boundaries, order and attribution with the GM before rendering. Reuse existing decisions and apply later corrections in order. Give the writer the approved sources, rulings and relevant prep directly. An earlier generated draft is never independent evidence.
 4. Draft with the large-model rule above. Preserve substantive details, causal order, who did what, casualties, rewards and recipients, faction decisions, obligations and unresolved leads. Keep the source’s reported Q&A in its corresponding scenes, once per exchange. Label it as Zoom-reported, preserve wording and order, and visibly mark direct-address substitutions. Use only GM and character names in the summary.
@@ -35,19 +38,14 @@ Use this route when a chapter has Zoom meeting summaries but no usable recording
 ## Read this first: when NOT to run
 
 **If a chapter has a session workspace with a VTT, do not generate a summary for
-it.** That workspace's `session-summary.md` came from `enhance_summary` reading
+it.** The transcript-derived summary came from `enhance_summary` reading
 the actual transcript; it sits *upstream* of the chapter prose. A generated
 summary sits *downstream* — it can only ever lose or invent information relative
 to its source. Generating one would be
 `LLM extracts → LLM structures → LLM renders`, the compounding pattern the
 project rule prohibits.
 
-Check before you start:
-
-```bash
-cd <campaign-dir>
-find summaries -name '*.vtt' | sed 's|/[^/]*$||' | sort -u
-```
+Confirm recording coverage through the GM's named session inputs or recording inventory. If the GM points to a candidate recording, check which chapter it covers before generation. Ask when coverage is unclear.
 
 Any chapter covered by one of those directories is out of scope. This skill is
 only for the chapters left over — typically the early campaign, before recording
@@ -94,28 +92,13 @@ format change. Tell the GM this rather than quietly picking one.
 
 ### 1. Scope and confirm
 
-Resolve the campaign dir and the chapter range. Establish which chapters have no
-VTT (above). Report the count and the total word volume before spending tokens.
+Resolve the campaign and exact chapter source paths named by the GM. When given only a range, request its exact chapter-file mapping. Establish which have no VTT (above). Report the count and total word volume before spending tokens.
 
-Check for **duplicate chapter indices** — a re-split after a spelling fix leaves
-orphans behind:
-
-```bash
-python3 -c "
-import re,glob
-from collections import Counter
-c=Counter(int(re.match(r'.*chapter_(\d+)_',f).group(1)) for f in glob.glob('docs/chapters/chapter_*.md'))
-print([k for k,v in c.items() if v>1] or 'no duplicates')"
-```
-
-If there are duplicates, resolve them with the GM **before** generating — pick
-the newest file per index, and list the strays for the GM to delete. Do not
-delete chapter files yourself. Confirm which spelling is canonical by counting
-both against the bible, not by guessing.
+Check the named inputs for duplicate chapter indices. If two named paths claim the same index, resolve the source with the GM before generating. Preserve both files.
 
 ### 2. Build the plan
 
-One JSON entry per chapter: `ch`, `chapter` (input path), `out` (output path),
+Save a JSON array as `PLAN`, with one entry per chapter: `ch`, `chapter` (input path), `out` (output path),
 `words`. Output layout, zero-padded so lexical sort matches chapter order:
 
 ```
@@ -146,11 +129,10 @@ written, chapter words, quoted strings. **These are for triage, not truth.**
 
 ```bash
 python3 ~/.claude/skills/chapter-summarise/verify_summaries.py \
-    --campaign-dir <campaign-dir> --summaries-dir summaries/haiku
+    --campaign-dir "$CAMPAIGN" --plan "$PLAN"
 ```
 
-Exit 2 on a setup problem (no summaries, or two directories claiming the same
-chapter index — it refuses rather than verifying the wrong file). Exit 1 on a
+Exit 2 if the plan is invalid, repeats a chapter or path, or names a missing input or output. Exit 1 on a
 content failure: missing file, gate fail, ratio >= 1.0, or a flagged quote.
 
 Regenerate on gate/ratio failures — those are unambiguous. **A flagged quote is
@@ -178,10 +160,10 @@ bleed should be reported to the GM as a list to fix **in the bible and the
 chapters**, because that is where the next re-split will read from. Patching a
 generated summary fixes nothing; the defect regenerates.
 
-Check the bible directly:
+When the GM names the source bible for a spelling check, use that exact file:
 
 ```bash
-grep -oci 'Axelholm\|Axeholm' docs/<bible>.md
+grep -oci 'Axelholm\|Axeholm' "$BIBLE"
 ```
 
 ## Reference run (Phandalin, chapters 2-30, 2026-08-02)

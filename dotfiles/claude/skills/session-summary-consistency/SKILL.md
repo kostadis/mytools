@@ -39,7 +39,12 @@ ls <session-dir>/scene_extractions_new/ 2>/dev/null || ls <session-dir>/scene_ex
 
 Use whichever of `scene_extractions_new/` / `scene_extractions/` exists (the suffix varies by pipeline version) and treat it as `<scene-dir>` throughout. If neither exists, tell the user and stop. Scene files are expected to be named `NN_<slug>.md` and must contain `## Verbatim moments` sections.
 
-Walk up from `session-dir` to find the campaign root (the directory containing `notes/vtt_transcription_corrections.md`). Read the glossary — it defines canonical forms for all known proper nouns and is the primary reference for this check.
+Walk up from the selected `session-dir` to its nearest ancestor containing
+`.mneme/`. Use that campaign root for the glossary and identity files. If there
+is no such ancestor, stop and ask for a session directory in the intended
+managed campaign. Read `notes/vtt_transcription_corrections.md` there for
+known transcription corrections. The scene extractions come from the selected
+session input. This pass uses no declared corpus kind.
 
 Also check for `docs/entity_registry.yaml` (or `docs/entity_inventory.md`) at the campaign root. The glossary documents *mishearing patterns*; the registry is the *identity* authority — canonical spelling, aliases, and who's a registered entity at all. Use it alongside the glossary when a name-like garble's referent is uncertain (e.g. confirming a name is a real registered NPC and not a hallucination).
 

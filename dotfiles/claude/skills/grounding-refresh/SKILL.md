@@ -20,7 +20,16 @@ between CampaignGenerator releases (for example, `--config` moved from
 
 ## Incremental requests
 
-For incremental updates or “only the latest chapter,” read [the chapter-delta workflow](references/chapter-delta.md) and [review through application](references/review-and-apply.md), then follow that bounded mode instead of the full-refresh phases below. A one-chapter synthesis is not a merge into the existing baseline. Reuse the session’s selected backend/model/effort, privacy choices, review transport and valid permissions. The Spark/Sonnet/Opus defaults below belong to the full-refresh adapter and do not override an incremental run’s explicit choices.
+For incremental updates or “only the latest chapter,” read [the chapter-delta workflow](references/chapter-delta.md) and [review through application](references/review-and-apply.md), then follow that bounded mode instead of the full-refresh phases below. For this mode, resolve `summaries`, `grounding` and `party` through
+`python3 ~/.claude/skills/_shared/corpus/corpus_files.py summaries grounding party --campaign-dir "$CAMPAIGN"`.
+Read only the selected reviewed chapter sources and matching baseline members
+from those rows. Resolve `prep` through the same helper if needed. Stop if the
+helper refuses or a required match is absent or ambiguous. Use exact returned
+paths with commands that accept explicit sources. Any isolated intermediate
+validation/build directory must contain only the selected TOC files. Keep their
+original paths and digests for review. Do not use staged copies for native publication.
+
+A one-chapter synthesis is not a merge into the existing baseline. Reuse the session’s selected backend/model/effort, privacy choices, review transport and valid permissions. The Spark/Sonnet/Opus defaults below belong to the full-refresh adapter and do not override an incremental run’s explicit choices.
 
 Prepare the exact permitted application plan before the final review, show what approval will apply, and use one final content/application handoff where possible. After validating saved approvals that already cover that plan, apply and verify without asking again. An explicit draft-only request, unresolved precision decision or changed binding still requires its own appropriate stop.
 
@@ -40,9 +49,37 @@ An unanswered or ambiguous question is not a decision: re-ask it. A question the
 answers with a question ("what is this check doing?") gets an explanation, then the
 same question again.
 
+### Resolve corpus inputs
+
+Resolve the campaign root as `CAMPAIGN`. For full regeneration run:
+
+```bash
+SUMMARIES_DIR=$(python3 ~/.claude/skills/grounding-refresh/summary_input_dir.py --campaign-dir "$CAMPAIGN") || exit 2
+```
+
+Stop and report any refusal for the affected phase. The guard checks
+directory-entry metadata against the `summaries` TOC before handing the native
+CLI its original flat directory. Nested summary workflow artifacts are outside
+the CLI's scan. Before world-state or planning synthesis, rerun it with
+`--npcs` to also check the native published-NPC directory against its TOC.
+Use the returned path for every `--summaries-dir` on commands that scan
+summaries, and rerun the guard before each scanning phase or after a source-set
+edit. Keep original paths for full publication.
+
+In the shared references, replace all example summary directory and live
+document paths with the resolved inputs from this section.
+
+Before reviewing live documents and prep, run
+`python3 ~/.claude/skills/_shared/corpus/corpus_files.py grounding party prep --campaign-dir "$CAMPAIGN"`.
+Read applicable paths only from these rows. Use the returned live member as
+`LIVE` for each comparison, including the `party` row when it owns the party
+document. If an applicable member cannot be resolved uniquely, stop for that
+comparison and report the blocker. Batch rulings, configuration, registries
+and pipeline-owned outputs, ledgers and review records are separate inputs.
+
 ## Phase 0 — preconditions
 
-1. Confirm the campaign directory has `docs/summaries/` and `config/config.yaml`.
+1. Confirm the campaign directory and `config/config.yaml`, then resolve corpus inputs as above.
 2. Run `/spark-status`. Use the IP endpoints from the file, never hostnames, and probe
    `/v1/models` on each box.
 3. Make sure CampaignGenerator is current: `git -C ~/src/CampaignGenerator pull --ff-only`
@@ -65,11 +102,11 @@ same question again.
 ## Phase 1 — validate and build the corpus
 
 ```bash
-summary_native validate --summaries-dir docs/summaries        # exit 0 required
-summary_native build    --summaries-dir docs/summaries        # writes docs/summary_native/chSSS-UUU/
+summary_native validate --summaries-dir "$SUMMARIES_DIR" --since 2 --until N        # exit 0 required
+summary_native build    --summaries-dir "$SUMMARIES_DIR" --since 2 --until N        # writes docs/summary_native/chSSS-UUU/
 ```
 
-- Blocking findings (titles, duplicates) are GM edits to `docs/summaries/`; follow
+- Blocking findings (titles, duplicates) are GM edits to the declared summary source; follow
   `summary_native_howto.md` Steps 1–4 and the campaign's canon chain for any spelling.
 - If any summary, `canon.yaml` or the registry is newer than the range's `manifest.json`,
   run `build --force`. synth refuses a stale corpus, and promotion later binds every
@@ -78,7 +115,7 @@ summary_native build    --summaries-dir docs/summaries        # writes docs/summ
 ## Phase 2 — extract on the Spark
 
 ```bash
-summary_native extract --summaries-dir docs/summaries --since 2 --until N \
+summary_native extract --summaries-dir "$SUMMARIES_DIR" --since 2 --until N \
   --backend dgx --model <id> --endpoints http://<spark1>:8001/v1 http://<spark2>:8001/v1
 ```
 
@@ -95,12 +132,12 @@ summary_native extract --summaries-dir docs/summaries --since 2 --until N \
 ## Phase 3 — synth the four drafts
 
 ```bash
-F="--since 2 --until N --summaries-dir docs/summaries --backend claude-code --model claude-sonnet-5-5"
-summary_native synth world_state $F
-summary_native audit ${F/claude-sonnet-5-5/claude-opus-5-5}   # adjudication: Opus; slow, one judgment per item
-summary_native synth campaign_state $F       # renders the audit it finds
-summary_native synth party $F
-summary_native synth planning $F
+F=(--since 2 --until N --summaries-dir "$SUMMARIES_DIR" --backend claude-code)
+summary_native synth world_state "${F[@]}" --model claude-sonnet-5-5
+summary_native audit "${F[@]}" --model claude-opus-5-5
+summary_native synth campaign_state "${F[@]}" --model claude-sonnet-5-5
+summary_native synth party "${F[@]}" --model claude-sonnet-5-5
+summary_native synth planning "${F[@]}" --model claude-sonnet-5-5
 ```
 
 - **An exit code of 0 does not mean it succeeded.** A model failure in a section prints
@@ -118,7 +155,7 @@ Planning's **Active Plots** and campaign_state's thread sections render only thr
 has ratified in `docs/thread_registry.yaml`. With none ratified they say so, and every thread
 note lands in `reference/threads_unratified.md`. Offer the GM a choice:
 
-- **Ratify first:** `summary_native thread-propose`, then rule on each group (`/grounding/threads`,
+- **Ratify first:** `summary_native thread-propose --summaries-dir "$SUMMARIES_DIR" --since 2 --until N`, then rule on each group (`/grounding/threads`,
   or `thread_registry rule/ratify`). Hundreds of notes means an Approve/Reject/Discuss
   artifact, per the campaign's long-review-queue rule, built with
   `_shared/review-artifact/build_review.py` to its CONTRACT's **Card standard**
@@ -130,9 +167,9 @@ note lands in `reference/threads_unratified.md`. Offer the GM a choice:
 
 Before anything is promoted:
 
-- Run `summary_native compare <doc> --summaries-dir docs/summaries --live docs/<doc>.md` for each draft.
-- Check the drafts against rulings made **outside** the summaries: the latest
-  `notes/session_prep/*`, `notes/batch_rulings_*`, and recent commits. Summaries harden
+- Run `summary_native compare <doc> --summaries-dir "$SUMMARIES_DIR" --since 2 --until N --live "$LIVE"` for each draft.
+- Check the drafts against rulings made **outside** the summaries: the
+  applicable `prep` TOC paths, named batch rulings, and recent commits. Summaries harden
   hedges, and they assert states the tape never showed. Worked example (OOTA, 2026-10-13):
   the ch067 summary said Sylvira was "still unaware" the party killed her son. The GM's
   ruling: *the party never told her; that does not mean she doesn't know*. "Has not been
@@ -160,7 +197,7 @@ migrate_grounding_bundle --campaign-dir "$PWD" --verify --json
   `~/.venv/bin/python -m server.migrate_grounding_bundle …`. The venv imports the source tree.
 - `legacy … does not satisfy the generated outline` means a live doc is missing a heading
   the generator writes. Find it: run `load_outline(name)` from
-  `pipelines.summary_native.outline` against `docs/<name>.md`. Explain *why* it differs
+  `pipelines.summary_native.outline` against each corresponding member resolved via the `grounding` or `party` TOC. Explain *why* it differs
   before proposing a fix. Example: the classic pipeline's `## Tracked Items Status` versus
   summary_native's `## Audit: Tracking Claims`, which hold the same content under a
   different title. A heading-only rename to adopt the legacy baseline is the GM's call. The

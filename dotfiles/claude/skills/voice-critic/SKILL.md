@@ -39,7 +39,13 @@ Detect or ask for:
 3. **Genre rulebook** — resolved in Phase 3. Not optional; its absence is a finding.
 4. **Voice spec directory** — usually `<campaign>/voice/`. Filenames vary by campaign and are **not** limited to `<narrator>_voice.md`; resolve them with the full rule in Phase 2, which mirrors what Pass 5 actually does.
 5. **Per-character examples directory** (optional) — usually `<campaign>/examples/`. Routing is per-character for files whose stem matches a narrator's first name and **global for everything else** — see Phase 2, and note it is a *different* rule from the voice-spec one.
-6. **Party doc** (optional) — `<campaign>/docs/party.md` for character relationships and class info.
+6. **Party prose** (optional context for relationships and class information) — resolve the campaign's declared party files on each run:
+
+   ```bash
+   python3 ~/.claude/skills/_shared/corpus/corpus_files.py party --campaign-dir "$campaign_dir"
+   ```
+
+   Use the absolute path in the third tab-separated field of each file row. Select the party overview or relevant character backstories from those paths. A declared empty kind means the critique proceeds without party prose. A nonzero exit is a refusal: stop and report it. The selected narration, session intermediates, configuration, roster, and configured voice/example/genre assets remain their own inputs.
 
 If invoked with a directory or glob, iterate every scene file. If a referenced voice spec is missing, fall back to the per-character examples; if both are missing, **skip only the voice-drift judgment for that narrator** — Phase 5 category 2 (voice spec conflict) needs a voice to measure against, and fabricating one is worse than saying so. Every other check still runs on that narrator's prose: the rulebook, the HARD BANS, the em-dash budget, Scan A2 provenance, Scan C orphan quotes, the budget ledger and the hatch review do not depend on a voice spec. The report says, in the resolution table and the verdict, that voice drift was **not judged** for that narrator and why.
 
@@ -105,7 +111,7 @@ The previous rule was three steps: exact name, else first name, else the unique 
 
 **Two consequences for this skill.** First, `[no spec available]` is now almost always a lookup bug on your side, because the render would have refused to start. Second, this section is a description of someone else's code and will go stale again — so **when the source and this file disagree, the source wins and you fix this file.** That has already happened once: the text you are reading replaced a three-rule table that was still being followed months after the pipeline stopped using it.
 
-Also load `<campaign>/docs/party.md` — backstory, relationships, class. It is prose, not the roster, and carries no `voice:` declarations; do not mistake it for `party.yaml`. Note that its roster block can be silently *partial*: the pipeline warns only when no character roster parses at all, so a missing PC section reaches the prompt unannounced (campaigns#144).
+Read the party prose selected above for backstory, relationships and class. The roster YAML supplies the voice declarations. A party overview's roster block can be silently *partial*: the pipeline warns only when no character roster parses at all, so a missing PC section reaches the prompt unannounced (campaigns#144).
 
 If a file does not exist, omit it from the critique inputs. Record what resolved and what did not in the report's resolution table — a miss must never be silent, because a miss is what makes every downstream suggestion ungrounded.
 

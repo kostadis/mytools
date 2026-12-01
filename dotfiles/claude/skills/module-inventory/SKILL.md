@@ -68,12 +68,13 @@ human checkpoint, not another LLM guess. So:
 
 1. **Campaign dir** — from the invocation arg, else CWD if it has
    `config.yaml`, else ask. Resolve to an absolute path.
-2. **Source file** — from the invocation arg, else look for one obvious
-   candidate under `<campaign-dir>/docs/background/` (a large `.md`/`.txt`
-   bible, or a 5etools-style `.json`). If more than one plausible file exists,
-   list them and ask. If none exists, ask for a path (it need not be under the
-   campaign dir — e.g. a pdf-translated JSON living elsewhere, as with toee's
-   `~/toee-stuff/adventure-t14-5e.json`).
+2. **Source file** — accept a specific GM-supplied source (including an external PDF conversion or 5etools JSON). For campaign background discovery, first inspect the valid current output of `mneme corpus toc "$campaign" --dir "$campaign_dir" --json` to determine whether the GM declares the campaign-specific `background` kind. Stop on an invalid TOC or command error. If the kind exists, resolve its paths using the helper:
+
+   ```bash
+   python3 ~/.claude/skills/_shared/corpus/corpus_files.py background --campaign-dir "$campaign_dir"
+   ```
+
+   Use only the third tab-separated field of each file row for discovery. Stop and report any helper refusal. Select a module source from these paths, asking the GM to choose when ambiguous. If the kind is absent or has no suitable source, use an explicit GM-supplied file or ask for one. Keep the source and any existing curated glossary distinct from generated outputs and scratch files.
 3. **Output slug** — derive from the source filename (kebab-case, strip
    extension) unless the GM names one. Output paths:
    - `<campaign-dir>/docs/background/<slug>-inventory.md`
@@ -87,11 +88,8 @@ If `AskUserQuestion` is not loaded, run `ToolSearch` with
 ### Phase 0 — Preflight
 
 1. Resolve campaign dir + source file per above.
-2. Check for an existing output at the target path, **and** glob
-   `docs/background/*glossary*.md` / `docs/background/*inventory*.md` for
-   near-miss existing artifacts under a different name (Obelisk's
-   `name_glossary.md` would not match `<slug>-inventory.md` and must not be
-   silently duplicated or ignored). If anything turns up, tell the GM what you
+2. Check whether the exact output already exists. Also filter the declared background paths for existing Markdown glossaries or inventories with different names; when the campaign has no background kind, ask the GM to identify any existing curated glossary used for this run. An existing artifact must not be
+   silently duplicated or ignored. If anything turns up, tell the GM what you
    found and ask: regenerate from scratch, treat this as a fresh incremental
    run reading the existing file's already-ruled entries as pre-seeded
    "clean" (skip re-asking about names already resolved there), or abort.
@@ -210,6 +208,8 @@ Persist rulings to `<workdir>/rulings.json` as you go (resumable).
 
 ### Phase 5 — Render
 
+For the optional campaign-state pointer, run `python3 ~/.claude/skills/_shared/corpus/corpus_files.py grounding --campaign-dir "$campaign_dir"`. Use the returned paths to identify the relevant reference for the GM; its content does not supply module entries. Stop and report any refusal. Omit the pointer if the kind lists no suitable reference.
+
 Write `<slug>-inventory.md`:
 
 ```markdown
@@ -221,10 +221,7 @@ merged and deduplicated (module-inventory skill, <date>). Contested
 attributions were grep-verified against the source and ruled by <GM name> on
 <date> (see Rulings below, if any).
 
-This is the **source-material list**, not the campaign's homebrew — for the
-campaign's adapted state see `<point at world_state.md / campaign_state.md /
-docs/npcs/ as applicable>`.
-
+This inventory describes the published module. For the campaign's adaptations, see <relevant declared grounding reference, if available>.
 ---
 
 ## Rulings & contested attributions   <!-- omit this section if none -->

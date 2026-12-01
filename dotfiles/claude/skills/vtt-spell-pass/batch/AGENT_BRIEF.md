@@ -49,7 +49,7 @@ you do not re-derive. The orchestrator gives you the campaign root; run from it:
 ```bash
 cd <CAMPAIGN>          # e.g. $CAMPAIGNS_ROOT/Phandalin
 python3 ~/.claude/skills/vtt-spell-pass/batch/batch_scan.py --campaign-dir . \
-  --dir <YOUR_DIR> --scratch <YOUR_SCRATCH> [--npcs-dir notes/npcs]
+  --dir <YOUR_DIR> --scratch <YOUR_SCRATCH>
 ```
 
 Pass `--npcs-dir` only if the orchestrator named one; a path that does not exist is an error.
