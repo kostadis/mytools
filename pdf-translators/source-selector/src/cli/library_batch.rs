@@ -3,6 +3,11 @@ use crate::library_batch::{Batch, scheduler::status};
 use std::num::NonZeroUsize;
 #[derive(Subcommand)]
 pub(super) enum Command {
+    /// Recover Markdown from image-only PDF exceptions.
+    Ocr {
+        #[command(subcommand)]
+        command: crate::library_batch::ocr::Command,
+    },
     Start {
         #[arg(long)]
         root: PathBuf,
@@ -32,6 +37,10 @@ pub(super) enum Command {
 }
 pub(super) fn execute(command: &Command) -> Result<ExitCode> {
     let value = match command {
+        Command::Ocr { command } => {
+            print_json(&crate::library_batch::ocr::execute(command)?)?;
+            return Ok(ExitCode::SUCCESS);
+        }
         Command::Status { state } => {
             let db = rusqlite::Connection::open_with_flags(
                 state,

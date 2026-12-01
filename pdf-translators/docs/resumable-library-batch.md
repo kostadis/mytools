@@ -39,3 +39,35 @@ Clef handles the first pass, with one concurrent request. Uncertain choices go t
 ## Pilot evidence
 
 Two scratch copies from the mounted library completed extraction, 5e classification and adventure publication with the local Clef and Inkling services. Terror at Triboar retained 145 source passages, including five published as ordinary prose after uncertain formatting. Temple of the Nightbringers retained 97, including 13 fallbacks. The actual local renderer passed both documents. The checks verify source coverage and loadability. Semantic formatting accuracy was not scored.
+
+## Recover image-only PDFs with OCR
+
+Use the same release binary and batch database. Install Indra OCR and its local models first. Poppler must provide pdfinfo, pdfseparate, and pdftoppm. Use a directory on local storage for checkpoints, previews, and partial Markdown.
+
+```bash
+recovery="$HOME/.local/state/rpg-library/drivethru-ocr"
+"$runner" library-batch ocr prepare --state "$batch_state" --recovery "$recovery" --workers 2
+"$runner" library-batch ocr status --recovery "$recovery"
+```
+
+Prepare can run while the main batch classifies documents. Run it again after interruption to reuse saved pages. Add `--document 'Publisher/Title/file.pdf'` to work on a single recorded OCR exception. The status command lists ambiguous blank pages with preview paths. Use the preview to mark a page with no text `blank` or flag visible text for fallback with `missed-text`.
+
+```bash
+"$runner" library-batch ocr resolve --recovery "$recovery" \
+    --document 'Publisher/Title/file.pdf' --page 2 --as missed-text
+```
+
+Set `MISTRAL_API_KEY` before the paid step. The limit is the maximum number of new submission attempts in that invocation. The command submits only pages you marked as missed text. Indra page errors appear in the report because the engine uses the same error status for unreadable pages and local runtime failures. Use `retry-local` after fixing a local error, or flag it as `missed-text` when Mistral is appropriate. A lost response leaves a `paid_unknown` checkpoint. Consult the provider before attempting recovery of that page.
+
+```bash
+"$runner" library-batch ocr fallback --recovery "$recovery" --max-paid-pages 5
+```
+
+Stop the main coordinator before import, then resume it. Import publishes source-linked Markdown and requeues classification only for fully accounted-for PDFs with searchable text. Partial Markdown is in the recovery directory under `markdown/`.
+
+```bash
+"$runner" library-batch ocr import --state "$batch_state" --recovery "$recovery"
+"$runner" library-batch resume --state "$batch_state" --workers 4
+```
+
+The OCR scratch pilot imported three library copies into classification. Indra produced searchable text on all ten pages of The Lowest Tide, both ROGUELAND player-sheet pages, and one Blackbirds map page. The pilot verified page coverage and source hashes. Recognition quality can vary with page layout. No paid request was needed for the pilot.

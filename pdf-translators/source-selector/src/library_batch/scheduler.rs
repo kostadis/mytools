@@ -162,7 +162,7 @@ impl Batch {
         tx.commit()?;
         Ok(())
     }
-    fn recover(&self, id: i64, rel: &Path) -> Result<bool> {
+    pub(super) fn recover(&self, id: i64, rel: &Path) -> Result<bool> {
         let plan: Option<String> = self
             .db
             .query_row("SELECT plan FROM intents WHERE doc=?", [id], |r| r.get(0))
@@ -173,7 +173,7 @@ impl Batch {
         }
         Ok(false)
     }
-    fn publish(&self, id: i64, rel: &Path, md: Markdown) -> Result<()> {
+    pub(super) fn publish(&self, id: i64, rel: &Path, md: Markdown) -> Result<()> {
         match md {
             Markdown::Existing { hash, system, kind } => match system {
                 Some(system) => {
