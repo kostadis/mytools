@@ -1,6 +1,6 @@
 ---
 name: campaign-chapter-review
-description: Use when reviewing or editing D&D campaign narrative chapter markdown generated from session transcripts, especially when the user provides a campaign root path and a current summary/chapter file. Loads per-campaign canon docs, party state, planning pressure, character voice files, and examples; edits to a new sibling file unless explicitly told otherwise.
+description: Use when reviewing or editing D&D campaign narrative chapter markdown generated from session transcripts, especially when the user provides a campaign root path and a current summary/chapter file. Loads the GM-declared mneme brief, checks continuity against declared campaign sources, and uses character voice files and examples; edits to a new sibling file unless explicitly told otherwise.
 ---
 
 # Campaign Chapter Review
@@ -10,35 +10,40 @@ description: Use when reviewing or editing D&D campaign narrative chapter markdo
 Review campaign narrative chapters as canon-bearing fiction, not generic prose. The goal is a clean edited copy that preserves session truth, character voice, campaign continuity, and the user's established chapter style.
 
 The user normally provides:
-- a campaign root path, such as `~/src/campaigns/Phandalin` (`$CAMPAIGNS_ROOT/<campaign>`) or a WSL UNC path to it
+- a campaign root path, such as `~/phandalin/Phandalin` or a WSL UNC path to it
 - a current summary/chapter markdown file, usually under `summaries/YYYYMMDD/`
 
-## Expected Campaign Layout
+## Campaign Inputs
 
-Given `CAMPAIGN_ROOT`, assume these files and folders unless the user says otherwise:
+Resolve the supplied campaign root to the workspace mneme owns. For a WSL UNC path such as `\\wsl.localhost\Ubuntu-24.04\home\...`, use the equivalent WSL path in shell commands. Do not copy campaign files into the workspace unless the user asks.
 
-- `CAMPAIGN_ROOT/docs/campaign_state.md` — completed-content canon; do not contradict or replay
-- `CAMPAIGN_ROOT/docs/world_state.md` — current setting/state truth
-- `CAMPAIGN_ROOT/docs/party.md` — character state, bonds, items, active tensions
-- `CAMPAIGN_ROOT/docs/planning.md` — forward pressure and GM intent; not necessarily revealed truth
-- `CAMPAIGN_ROOT/voice/` — narrator voice guides, typically `{character}_voice.md`
-- `CAMPAIGN_ROOT/examples/` — sample prose used to calibrate narrator/style
-
-If a path is a Windows WSL UNC path like `\\wsl.localhost\Ubuntu-24.04\home\...`, read it directly or convert it to the matching WSL path for shell commands. Do not copy campaign files into the workspace unless the user asks.
+The supplied chapter is the editing input and can be a draft outside the corpus. For campaign reference material outside the corpus, look under `voice/` for narrator guides and `examples/` for prose samples.
 
 ## Workflow
 
-1. Read the current chapter structure first:
-   - line count
-   - headings
-   - first section
-   - remaining sections as needed
+1. Resolve and load the campaign brief before reviewing the chapter.
 
-2. Load the canon bundle:
-   - `campaign_state.md`
-   - `world_state.md`
-   - `party.md`
-   - `planning.md`
+   ```bash
+   python3 ~/.claude/skills/_shared/corpus/corpus_files.py --brief --campaign-dir "$CAMPAIGN_ROOT"
+   ```
+
+   If the helper prints `REFUSE:` (exit 2), stop the review and show its message to the GM. Use the workspace mneme owns if the message reports a second checkout. Never substitute a hardcoded path, a whole kind, a glob, or `.mneme/corpus.toc.json`.
+
+   Check the `# campaign:` line before opening any paths. Continue only for obelisk, toee, out-of-the-abyss, or Phandalin. For any other campaign, stop and report that the skill does not support it.
+
+   Read the tab-separated `BRIEF` paths in the order returned. Load campaign context up front only from these paths. Keep the `MAP` rows to locate grounding, party, and summaries evidence during review.
+
+2. Inspect the supplied chapter's line count, headings, and opening section, then read the remaining sections as needed. When a continuity question arises:
+
+   - Search the campaign palace with `mempalace_search`, a focused query and a wing from the map (`grounding`, `party`, or `summaries`). If the wing-filtered search misses, retry without the wing filter because a file declared in multiple kinds may be indexed under only one wing.
+   - Check that the cited path appears in the relevant kind's file list before reading the passage that confirms the claim. Follow grounding citations into the declared summaries. Session summaries are the authority when they disagree with grounding. Ignore campaign bible splits under `docs/chapters/`.
+   - Ask the same helper for the relevant kind's exact file list. If palace search is unavailable or a kind has no searchable files, search within the returned paths. For example, list the declared summary files with:
+
+     ```bash
+     python3 ~/.claude/skills/_shared/corpus/corpus_files.py summaries --campaign-dir "$CAMPAIGN_ROOT"
+     ```
+
+     Use only the returned paths to locate the evidence. Apply the same refusal rule to any kind lookup.
 
 3. Load only the voice/example files needed for narrators present in the chapter. Prefer headings and filenames to identify narrators.
 
@@ -61,7 +66,7 @@ If a path is a Windows WSL UNC path like `\\wsl.localhost\Ubuntu-24.04\home\...`
 - Preserve event order unless a passage is clearly out of order and the session/chapter context proves the correction.
 - Prefer small repairs over rewriting whole scenes.
 - Do not invent session events, dialogue, or discoveries.
-- Treat `planning.md` as hidden GM pressure unless the chapter text or canon docs show the party knows it.
+- Treat GM planning details as private unless the chapter text or campaign evidence shows the party knows them.
 - Keep character interiority character-specific:
   - factual uncertainty is fine in narration
   - revealed canon should not become stronger than the session supports
