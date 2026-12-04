@@ -12,6 +12,10 @@ Stage 2 of the session-doc pipeline: turn a human-verified `session-summary.md` 
 
 The one precision decision left is **whether the saved mapping fits this recording**. `scene_extract` rewrites VTT display names to character names deterministically, and a label nobody recorded — a new player, an absent player's stand-in, someone who renamed their Zoom account — produces lines that are silently wrong or silently unrewritten. So a cheap label survey runs first, and if any label does not resolve, you stop and ask before spending anything.
 
+## Review routing
+
+Every GM question or approval in this skill follows one rule: **3 or fewer pending items go to chat via AskUserQuestion; more than 3 go to a Tailscale review page** — `/tailscale-publish` with `~/.claude/skills/_shared/review-artifact/serve_review.py`, at most 100 items per page, per `~/.claude/skills/_shared/review-artifact/SERVING.md`. Do not publish claude.ai Artifacts for review. This covers the step-5 unresolved-label questions and an on-request attribution queue.
+
 ## Workflow
 
 ### 1. Locate the session and its inputs
@@ -47,7 +51,7 @@ Locate the binary with `command -v scene_extract` (the installed console script)
 - **backend / model / effort** — `backends.active` and `active_profile`. A stale `active_profile` pointing at another session's knobs is easy to miss; check it, and say which backend will run.
 - **`extract.tokens`** — per-scene `--max-tokens` (UI default 8192; see step 6 for the override).
 - **`extract.batch_tokens`** — `--batch-max-tokens` (UI default 32000).
-- **`extract.batch_scenes`** — tri-state. If pinned `true`/`false`, that is the setting. If unset, the editor pre-selects bundle mode when the active backend is `claude-code` (no prompt caching) and per-scene otherwise. If the selection also carries `--batch` (Message Batches, anthropic only), bundle mode stands down.
+- **`extract.batch_scenes`** — tri-state. If pinned `true`/`false`, that is the setting. If unset, the editor pre-selects bundle mode when the active backend is `claude-code` (no prompt caching) and per-scene otherwise. If the selection also carries `--batch` (Message Batches, anthropic only), bundle mode stands down and the UI renders `--no-batch-scenes`. `--batch` is a different feature from bundle mode, and a GM preference for batch *review* does not select a generation mode.
 
 The editor **always renders `--batch-scenes` or `--no-batch-scenes` explicitly**, never relying on the CLI's own default (off). Do the same, matching the UI's resolved setting — unless the GM chose otherwise for this run.
 
@@ -104,7 +108,7 @@ print('UNREWRITTEN:', sum(1 for l in out if l.startswith(tuple(<every label from
 
 **If `UNREWRITTEN` is 0 and every step-4 label appears in the map, proceed — no questions.** That is the ordinary case.
 
-**If any label does not resolve, STOP and ask the GM via AskUserQuestion before extracting.** An unresolved label — a new or absent player, a stand-in covering someone's PC, a new display name — is exactly when the saved mapping is wrong for this recording. Name the label, its cue count, and the first line or two it speaks. The fixes are the GM's to choose:
+**If any label does not resolve, STOP and ask the GM before extracting** (AskUserQuestion, or the review page if more than 3 labels are unresolved — see Review routing). An unresolved label — a new or absent player, a stand-in covering someone's PC, a new display name — is exactly when the saved mapping is wrong for this recording. Name the label, its cue count, and the first line or two it speaks. The fixes are the GM's to choose:
 
 - add the display name to `players.yaml` (a steady-state change — the GM's edit, not yours to make silently);
 - use a session-local `players.session.yaml` for a one-off stand-in (`/session-doc-run` builds these);
@@ -114,11 +118,13 @@ Never hand-rewrite the VTT, and never reach for `--allow-speaker-mismatch` to ge
 
 **Preserve-labels mode — only when the GM asks for it.** Omit `--party`, `--party-config` and `--players-config` together. The CLI's speaker-mismatch preflight only runs when a player map exists, so `--allow-speaker-mismatch` is **not** needed in this mode. Nothing is silently wrong, but every quote keeps its raw recording label and GM narration loses its `GM` label too.
 
+**The mapping normalizes labels; it does not establish in-fiction speakers.** Recording-to-primary-PC/GM mapping says who spoke, not which character a given line portrays. Do not claim otherwise, do not assign every utterance to a person's main PC, and do not infer a voice from a character's mere mention.
+
 ### 6. Run
 
-State what goes where before you run: the transcript, `session-summary.md`, and the mneme-resolved party prose context go to the chosen backend. Name the backend. If a permission prompt or the GM rejects the transmission, report the block and ask — do not route around it.
+State what goes where before you run: the transcript, `session-summary.md`, and the mneme-resolved party prose context go to the chosen backend. Name the backend. Reuse an explicit approval only within its stated scope. If a permission prompt or the GM rejects the transmission, report the block and ask — do not route around it.
 
-The saved-mapping rewrite normalizes labels; it does **not** tell the model who voices whom. There is no flag that transmits an arbitrary shared-voice map. Do not invent one, and **never smuggle the voicing map into the model prompt** by editing the summary, the VTT, or the NPC dossiers. If the GM wants the voicing map to inform generation, that is a CampaignGenerator change — stop and say so.
+The saved-mapping rewrite normalizes labels; it does **not** tell the model who voices whom. Check `scene_extract --help` for a supported voicing input before assuming otherwise; as of this writing there is none. Do not invent a flag, do not assume answers given in this conversation reach the model, and **never smuggle the voicing map into the model prompt** by editing the summary, the VTT, or the NPC dossiers. If no supported input exists, the voicing map serves only the later attribution review — say so. If the GM wants it to inform generation, that is a CampaignGenerator change — stop and say so; editing its code or bundled prompt is a separate task.
 
 ```bash
 nohup "$(command -v scene_extract)" <abs vtt> \
@@ -196,7 +202,7 @@ Read the results with these caveats:
 
 ### 8. Hand off
 
-Report: generated / expected scene counts, the output directory, the backend that ran, the `sd_verify_quotes` exit code and counts, and the census (any truncation, label shapes, duplicate count). Flag obvious attribution concerns you noticed without fixing them. Then stop:
+Report: generated / expected scene counts, the output directory, the backend that ran, the `sd_verify_quotes` exit code and counts, and the census (any truncation, label shapes, duplicate count). Flag obvious attribution concerns you noticed without fixing them. Do not create an attribution queue, review page, or extra manifest unprompted; keep the generation log and quote report. Then stop:
 
 > Extraction done — N/M scenes in `<dir>`. Next: `/session-summary-consistency`, then `/voice-smooth`. Say if you want the speaker-attribution queue built first.
 
@@ -233,7 +239,7 @@ This works because the extractor annotates the context field (`**GM** — *voici
 - **Label is correct** — the GM narrating a sidekick in third person (`*narrating Pip's turn*`). `GM` is the right speaker; leave it.
 - **Label is wrong** — the GM or a player voicing a sidekick in first person (`*voicing Sister Maela*` → `"I think we should help the helpless"`). These corrupt POV narration and must be fixed before `/voice-smooth`.
 
-Present it with `file:line` for each entry, and stop.
+Present it with `file:line` for each entry — in chat if 3 or fewer, otherwise on a Tailscale review page (see Review routing) — and stop.
 
 ## Notes
 

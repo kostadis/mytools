@@ -48,8 +48,7 @@
       "summary-native-npc-delta/agents/openai.yaml",
       "tailscale-publish/agents/openai.yaml",
       "voice-critic/agents/openai.yaml",
-      "voice-critic/references/checks-and-report.md",
-      "vtt-spell-pass/render_review.py"
+      "voice-critic/references/checks-and-report.md"
     ]
   }
 }
