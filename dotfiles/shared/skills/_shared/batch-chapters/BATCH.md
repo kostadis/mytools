@@ -29,6 +29,23 @@ speaker attribution to remove-recap, with about 350 GM rulings. It added the
 known-name substitution check, the stage-to-stage re-introduction checks,
 and the read-back rules for approvals that are not decisions.
 
+## Managed grounding and NPC publication
+
+Record which products the requested endpoint covers. Before drafting managed
+grounding through a chapter, follow the grounding-refresh chapter-delta
+runbook and save the native preflight report in the run ledger. Check required
+coverage for every member, the reviewed summary hashes on the intended
+destination, the provider, model and effort, and what each model call would
+receive. A request to advance timeline and references requires rebuilding
+those members with the prose. Resolve missing custody or record the managed
+stage as blocked. Use the editable-live correction workflow only when the GM
+explicitly chooses it.
+
+For NPC publication, follow the summary-native NPC delta skill. After the last
+repair, verify and compose the exact candidates, then check destination and
+evidence eligibility before opening the review. Reopen only affected decisions
+if the selected source, candidate or publication target changes.
+
 ## Before the first stage: inventory, gaps, cohorts
 
 **Do not assume the chapters are alike, or that the pipeline has started.**

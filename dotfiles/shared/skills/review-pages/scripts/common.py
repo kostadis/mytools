@@ -1,5 +1,5 @@
 """Shared review contract and immutable bundle helpers."""
-import hashlib,json,os,sys
+import hashlib,json,os,re,sys
 from pathlib import Path
 
 
@@ -17,7 +17,32 @@ import build_review
 
 
 def read(path):return json.loads(Path(path).read_text())
-def put(path,value):Path(path).write_text(json.dumps(value,indent=2,ensure_ascii=False)+'\n')
+def json_bytes(value):
+    return (json.dumps(value, indent=2, ensure_ascii=False) + '\n').encode()
+
+
+def put(path, value):
+    Path(path).write_bytes(json_bytes(value))
+
+
+def receipt_path(receipt):
+    raw_hash = receipt['raw_export_sha256']
+    if not isinstance(raw_hash, str) or not re.fullmatch('[0-9a-f]{64}', raw_hash):
+        raise ValueError('Invalid raw export digest in saved receipt.')
+    raw_file = f'saved_exports/{raw_hash}.json'
+    if receipt.get('raw_export_file') != raw_file:
+        raise ValueError('Invalid raw export path in saved receipt.')
+    return raw_file
+
+
+def verify_receipt(folder, spec, receipt):
+    raw_path = folder / receipt_path(receipt)
+    if not raw_path.is_file() or sha(raw_path) != receipt['raw_export_sha256']:
+        raise ValueError(f'{folder.name}: raw export does not match the saved receipt.')
+    decisions = normalize_page(read(raw_path), spec)
+    if hashlib.sha256(json_bytes(decisions)).hexdigest() != receipt['normalized_sha256']:
+        raise ValueError(f'{folder.name}: normalized decisions do not match the saved receipt.')
+    return decisions
 def digest(value):return hashlib.sha256(json.dumps(value,sort_keys=True,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()
 def sha(path):return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 def safe_json(value):return json.dumps(value,ensure_ascii=True).replace('<','\\u003c').replace('>','\\u003e').replace('&','\\u0026')
