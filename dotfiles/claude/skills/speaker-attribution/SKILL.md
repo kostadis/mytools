@@ -38,7 +38,11 @@ supplies the Claude mechanics.
 
 **No audio?** When neither the recording nor acoustic turns exist, this skill
 cannot run; use `/speaker-attribution-text`, which infers labels from the
-conversation itself and marks every label as an inference.
+conversation itself and marks every label as an inference. Missing Zoom text
+is not itself a blocker, but a speakerless VTT plus a summary, without audio or
+saved acoustic turns, cannot identify voices: report that specific missing
+input and never fabricate labels from dialogue style, alternating cues,
+narration or character names.
 
 **Neighbours:** after any `/audio-to-vtt` or `/transcript-rebuild`; next is
 `/vtt-spell-pass` on the **unlabelled** tape (then re-apply this skill's
@@ -71,7 +75,11 @@ them again. A known PC owner is not an acoustic cluster ID.
 - **Cross-validation stands** unless the GM explicitly accepts **"single
   acoustic source, no independent cross-validation"**. Descript used as the
   primary (no GPU free) leaves one source, so ask. With that acceptance the
-  output header says so; without it, report an unvalidated cluster report only.
+  output header says so; without it, report an unvalidated cluster report only
+that says what is missing. Two text exports from the same diarization are one
+signal; if only Descript turns exist they can be the primary source (a
+single-source run), and their derivative Markdown is never the second
+clustering. Never report independent agreement you do not have.
 - **Per-cue review follows the GM's standing preference.** The default is a card per cue.
   When the GM has said so (OOTA, 2026-09-27), judge cues from role context instead, write the
   confident calls as model-judged, and send only those under 70% confidence where who spoke
@@ -135,6 +143,11 @@ tallies go to the GM as a strong clue, not a discard.
 
 ## 2. Diarize on the Spark
 
+Reuse suitable saved turns after verifying their recording and timeline. The
+Spark is a dependency only when generating new clusters: check the helper,
+host, environment and free resources before launching, and never launch remote
+work just to inspect this skill.
+
 Read acoustic-workflow.md. It has the staging commands, the manifest and the
 run line. The short version, every item of which was hit for real: resolve the
 remote home and use absolute paths (no `~` in the manifest); re-`scp`
@@ -170,7 +183,11 @@ No `--output` yet. Pass `--md` the Descript **turns JSON** (real spans), not the
 `.md`. `--limit-seconds` is a prefix cut, not an offset. Show the GM the speech
 split, the confusion matrix, the join type, and agreement with its denominator
 and largest single disagreement. Read small clusters' lines before dismissing
-them (the coffee-room voice).
+them (the coffee-room voice). Historical runs measured about 80% with
+starts-only joins and 90% with spans (diagnostic, not guaranteed); investigate
+agreement below ~70%, a dominant cluster, or unmapped voices. Omit `--md` only
+for a GM-accepted single-source run. For concatenated text use the recording's
+actual timeline; verify any slicing or retiming separately before joining.
 
 **When the GM's voice splits into several clusters** (narration vs.
 conversation), the headline leaves the GM out: that row has no qualifying
@@ -213,7 +230,9 @@ Read identity-review.md.
   absence probe and representative exchanges as evidence.
 - **Named voice profiles:** check the bijection and shares, then build the
   disagreement queue (GM-confirmed mapping, 75% coverage floor, ranked by words,
-  directional bias) instead of a relabelled VTT.
+  directional bias) instead of a relabelled VTT. Preserve the existing labels
+  until the exact changes are approved; if an unlabelled comparison copy is
+  needed, make it in `$RUN`, stripping only recognized metadata.
 - **`Room (not at table)`** and any other voice named only by the second
   clustering must be GM-confirmed before `--md-label` applies it. Its speech is
   kept. That voice can be a **player** pyannote merged into someone else's
@@ -224,19 +243,24 @@ Read identity-review.md.
 the precision decision the skill exists to serve; nothing further along
 re-checks speaker identity.
 
-**Batch review.** When there are mapping or cue decisions to make, ask with
-`AskUserQuestion` whether the GM wants the shared review page or one question
-at a time; never default to the page. For the page, follow
-`~/.claude/skills/_shared/review-artifact/CONTRACT.md` with
+**Review routing.** Count the pending mapping and cue decisions. **Three or
+fewer:** ask in chat with `AskUserQuestion`. **More than three:** serve a
+review page over Tailscale (`/tailscale-publish`); do not publish claude.ai
+Artifacts for review. Follow
+`~/.claude/skills/_shared/review-artifact/CONTRACT.md` and `SERVING.md` with
 `$RUN/review_items.json`: **one card per mapping or cue decision** (ids that
 round-trip, such as `map-SPEAKER_00` or `cue-<index>` with a sidecar map to the
-cue), each card's `y`/`n` naming what is written
-where, the quotes and timestamps (HTML-escaped) in `ev`. Never pre-fill a
-verdict; a recommendation goes in `guess`/`guessWhy` and the relabel itself in
-`edit` (see the review-artifact CONTRACT's "Card standard"). Publish with
-`capabilities: {"artifact": {}}`, stop, and read the decisions back with
-`read_decisions.py --items`. An unmarked card stays unresolved; Discuss comes
-back to chat as one grouped pass.
+cue), each card's `y`/`n` naming what is written where, the quotes and
+timestamps (HTML-escaped) in `ev`. Never pre-fill a verdict; a recommendation
+goes in `guess`/`guessWhy` and the relabel itself in `edit` (the CONTRACT's
+"Card standard"). Serve with
+`~/.claude/skills/_shared/review-artifact/serve_review.py`, or
+`serve_audio_review.py` when cards carry representative audio clips (`AUDIO.md`).
+Cap each page at 100 items; larger queues paginate per `SERVING.md`. Hand over
+the URL, stop, and read the decisions back with `read_decisions.py --items`
+when the GM says they are saved. Only explicit returned decisions count; an
+unmarked card stays unresolved, and Discuss comes back to chat as one grouped
+pass.
 
 ## 5. Write once, verify, record
 
@@ -263,7 +287,10 @@ GM-accepted single-source run, drop `--md`/`--md-label` and add
 `--note "GM accepted: single acoustic source, no independent cross-validation."`
 Where a player's real name collides with their PC's, label with the nickname
 and add a `--note` saying why. Unmapped voices stay raw cluster IDs or
-`UNKNOWN`.
+`UNKNOWN`. Use short player names for physical speakers, never PC names
+inferred from ownership; record known player/PC relationships separately (in
+the run record). A GM-confirmed outside voice is `Room (not at table)` and keeps
+its speech unless the GM asked for removal.
 
 **Verify** with the script in identity-review.md: selected cue count; exact
 dialogue payloads apart from the inserted labels; timestamps; spoken numbers,
@@ -277,4 +304,6 @@ agreement with its denominator, the GM's decisions and the hash of the approved
 decisions file, and the unresolved cues.
 
 Report the file, the run record, and what remains uncertain. Next in the
-pipeline: `/vtt-spell-pass`, then `/session-doc-run` (see *Where this sits*).
+pipeline: `/vtt-spell-pass`, then `/session-doc-run` (see *Where this sits*);
+do not start them automatically. If a spell pass was already pending, resume it
+under its own review rules.

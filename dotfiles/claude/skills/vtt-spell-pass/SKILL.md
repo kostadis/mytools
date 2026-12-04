@@ -1,7 +1,7 @@
 ---
 name: vtt-spell-pass
 description: Clean up Otter/Zoom VTT transcripts for a D&D campaign — applies the known-misspellings glossary and prompts the user about unrecognised proper nouns. Invoke as /vtt-spell-pass [vtt-path].
-tools: Read, Glob, Grep, Bash, Edit, Write, AskUserQuestion, TaskCreate, TaskUpdate, ToolSearch, Artifact, WebFetch
+tools: Read, Glob, Grep, Bash, Edit, Write, AskUserQuestion, TaskCreate, TaskUpdate, ToolSearch, WebFetch
 ---
 
 # VTT Spell Pass
@@ -21,7 +21,15 @@ The user's stated invariant: *"I know all the NPCs. If a proper name appears
 in a transcript that isn't in our notes, it's a misspelling."* The skill
 operationalises that: the unknown set IS the candidate-misspelling set.
 
-**Where this sits:** after `/speaker-attribution` (or `/transcript-rebuild`), before `/staged-consistency` phase 0 and `enhance_summary`. Run it on the **unlabelled** tape, never on a `.speakers.vtt` — the glossary's player→PC rows would rewrite the speaker labels — then re-apply the approved speaker mapping to the `.cleaned.vtt`. Full order: `~/src/CampaignGenerator/docs/design/SkillPipelineOrder.md`.
+**Where this sits:** after `/speaker-attribution` (or `/transcript-rebuild`), before
+`/staged-consistency` phase 0 and `enhance_summary`. For an unlabelled archive with a
+separate attributed `.speakers.vtt`, run the glossary against the unlabelled archive —
+never on a `.speakers.vtt`, where the glossary's player→PC rows would rewrite the
+speaker labels — and carry the approved labels onto the generated cleaned tape.
+Native Zoom archives may already contain human display-name labels; retain those
+archive labels and apply corrections only to cue bodies. Do not run player→PC rows
+over speaker prefixes or manufacture an extra speaker layer merely to fit a filename
+convention. Full order: `~/src/CampaignGenerator/docs/design/SkillPipelineOrder.md`.
 
 ## What this skill delivers — read this before Phase 5
 
@@ -51,9 +59,9 @@ Two consequences to keep in mind from Phase 0 onward:
   non-`.cleaned` `*.vtt` in the directory and demands exactly one, so a
   candidate parked next to the original makes its commands fail. Every
   transcript this pass produces goes to `$SCRATCH`. The one exception is the
-  review record: the Artifact-mode items, page and decisions files live in
-  `<session-dir>/spell_review/` (see Artifact mode), so the question the GM
-  was asked survives beside the tape. That folder holds `.json`/`.html` only —
+  review record: the batch review page's queue, page and decisions files live
+  in `<session-dir>/spell_review/` (see Batch review page), so the question the
+  GM was asked survives beside the tape. That folder holds `.json`/`.html` only —
   never a `.vtt`.
 - **`apply_replacements.py --output` is required and has no default**, and it
   refuses to write a file an existing record claims. There is no `--in-place`.
@@ -243,14 +251,19 @@ Detect or ask:
 
 ### Phase -1 — choose the review mode
 
-Before anything else, one `AskUserQuestion`:
+Resolve the review mode from the current run's explicit choices first. If none
+applies, one `AskUserQuestion`:
 
-> **Review the candidates in an artifact, or here in the shell?**
-> - **Artifact** — one page, every pair that needs a ruling, mark them at your own pace, save once.
+> **Review the candidates in a batch review page, or here in the shell?**
+> - **Batch page** — one Tailscale-served page, every pair that needs a ruling, mark them at your own pace, save once.
 > - **Shell** — one cluster at a time, the way this skill has always worked.
 
-Ask this every run; do not remember a default. If they choose the artifact,
-Phases 0–2.5 run exactly as written and **Artifact mode** below replaces
+Reuse an explicit choice already made for the current conversation/batch, including the
+Tailscale threshold; do not ask again solely because another chapter or stage starts. If
+no applicable choice exists, ask. Do not infer a permanent preference for unrelated
+runs. The routing rule in Phase 3 still binds: more than three pending questions go
+to a Tailscale review page whatever the mode. If they choose the batch page,
+Phases 0–2.7 run exactly as written and **Batch review page** below replaces
 Phase 3. Phases 4–7 are shared.
 
 ### Scratch files — one namespace per run, never a fixed path
@@ -345,6 +358,13 @@ It reports three things that change the rest of the run:
   midpoint split: one split or merged utterance shifts everything after it and
   makes a 99.8%-identical duplicate look ~60% similar. The script anchors on
   the repeated first line and aligns with difflib.
+
+For a native labelled archive, build any glossary candidate in scratch without
+rewriting its speaker prefixes: use a body-only transformation or restore the
+original prefix on each matching cue before import. Compare every candidate cue's
+index, timing and prefix with the immutable archive, then review the body diff
+through the correction record. A globally safe spelling row is not permission
+to turn a human display name into a PC label.
 
 ### Phase 1 — gather candidates (deterministic, no LLM)
 
@@ -459,6 +479,14 @@ right before narration).
 
 ### Phase 2 — pre-classify candidates (LLM judgment, MINIMAL filtering)
 
+Use only the approved prep/evidence set for this session to identify misspellings and
+support proposed canonical spellings. If the GM says no prep exists, record none and
+proceed from tape and canon. Keep any separately authorized bounded prep/module lookup
+distinct from generation prep; such text supports spelling or context, never restoration
+of absent speech. For any low-confidence candidate, read the surrounding
+transcript context and propose a specific correction option for the GM to
+review; do not present only a fuzzy-match score or an unexplained unknown.
+
 Read the unknown list. Before asking the user, **only filter what is
 unambiguously not a campaign name**. When in doubt, surface — the user
 explicitly prefers being asked over silent dismissal.
@@ -499,7 +527,7 @@ But put them all in **one** grouped question: *"None of these is in the
 registry, the module or party.yaml; all table chatter? Pick any that are
 real."* Show each with its count and one line of context. Names picked go
 back into the normal flow. The rest are `state.py ignore`d in one call, and
-their cues stay on the tape as spoken. In Artifact mode this is one
+their cues stay on the tape as spoken. In batch-page mode this is one
 multi-select question in chat before (or beside) the page, never a card per
 name. An empty or unanswered pick is **not** "all chatter": ask again with
 an explicit "none are real" option.
@@ -610,7 +638,8 @@ reading is `ordinary_words`** (after the two checks above). Never on an
 `count ≥ 2`, never on a `different_name` or `campaign_correct_name` reading.
 This is the same gate `batch/AGENT_BRIEF.md` sets for `auto_dismissed[]`, and
 it applies in shell mode too. Every auto-dismissed candidate is **listed** —
-token, count and the sibling line — in the page `footer` in Artifact mode, or
+token, count and the sibling line — in the review page footer (the queue's
+`summary.auto_dismissed`) in batch-page mode, or
 in the chat summary before Phase 3 in shell mode, so the GM can pull any of
 them back. A dismissal nobody can see is a silent drop, which is the thing this
 skill refuses to do.
@@ -693,12 +722,101 @@ The same timeline also speeds up Phase 2.5. Restrict each `sibling_context`
 lookup to the sibling cues within ±90 s of the candidate's own cue. A
 whole-file search is quadratic and also matches the wrong span.
 
-### Phase 3 — ask the user, one CLUSTER at a time, ALWAYS
+### Phase 2.7 — complete-utterance coverage and merged previews
 
-Per the user's stated preferences (memories: `feedback_question_style`,
-`feedback_scope_discipline`, `feedback_vtt_spell_pass_confirm`), use
-TaskCreate to enumerate clusters and AskUserQuestion to walk them one at
-a time as multiple choice.
+A successful name replacement is not proof that the passage is repaired. Read
+the whole transcript for obvious ASR corruption beyond capitalised candidates,
+including lowercase spell/ability names and mangled ordinary phrases. Preserve
+actual spoken grammar, false starts, self-corrections and numbers; this is not
+a prose rewrite. Use the independent sibling and original audio to support
+repairs, and explicitly retain uncertain words when no defensible reading exists.
+
+Confirm the referent before choosing a recognised name: nearby explicit
+introductions, attendance and role matter more than a close spelling match.
+An accompanying warrior must not become a distant archwizard merely because
+an independent ASR also printed that wizard's name. Agreement between ASRs
+corroborates a reading, not its canonical identity. When a GM role correction
+exposes this kind of collision, census already-approved substitutions as well
+as pending ones, quarantine the affected edits, and distinguish unsupported
+name insertions from genuine recorded slips before proposing a repair.
+
+For every affected cue, compose its vetted glossary baseline and already
+approved peer corrections before displaying a proposal. Show the full raw cue
+and the complete proposed cue, with the new changes clearly identified. If
+several pending cards share it, show their combined candidate and state exactly
+which pending changes this approval covers, or bundle the remaining repairs
+into one explicit cue-level decision. Preserve existing rulings as history;
+rejecting a new proposal must not silently undo them. Approval is not evidence
+that the proposed replacement was correct. If a systemic review defect or the
+user's concern calls earlier proposals into question, re-audit those replacements
+and every targeted occurrence without assuming the approved wording is true.
+Separate a correct fix with leftover corruption from a wrong or unsupported
+replacement. Hold questionable edits out of application, show the raw wording,
+previous ruling and new evidence together, and obtain a fresh ruling under a
+new review ID before changing an earlier decision. A newly challenged baseline
+also requires checking dependent passage proposals and their scores.
+
+Keep label identity and wording scope separate: a native display-name alias resolves a
+human participant, not the fictional speaker of every line. A character name chosen only
+for derived prose is not a transcript correction, registry alias, or instruction to
+rewrite historical names globally.
+
+Keep the source of a prior disposition explicit. An agent’s ignored, benign or
+false-positive classification is not a saved GM keep-verbatim ruling. Recheck
+those dismissed spans against the recording when the complete-utterance audit
+exposes a possible error; disclose any corrected interpretation. Require a
+prior-ruling conflict only when proposing to change an actual GM decision.
+
+Check the entire proposed utterance for leftover corruption. For example,
+Dion→Daein does not finish a sentence still containing “mass healing boards”
+and “told the dud”. Each remaining suspect span must be covered by a linked
+pending repair or explicitly marked unresolved/keep-verbatim. Do not label a
+partially repaired excerpt as the final corrected passage.
+
+When using a decision scorer, score the full proposal actually shown, including
+its complete cue and exact new-write scope. A score for one word pair cannot be
+reused as approval confidence for a larger sentence repair. If a handed-off
+proposal's edit scope changes, preserve its earlier question and rulings and
+issue a new review ID. After decisions, compose approved changes once per cue
+and verify that the applied text equals that merged result.
+
+### Phase 3 — review every cluster
+
+**Route by size first.** Count the complete pending set — every question and
+approval the GM must rule on — before choosing the review channel. **More than
+three** goes to a Tailscale review page (**Batch review page** below), whatever
+mode Phase −1 chose; do not split a larger set into small chat groups to avoid
+that threshold. **Three or fewer** stay in chat, walked one cluster at a time.
+Do not publish a claude.ai Artifact for this review.
+
+**Limit every review page to 100 decision items.** For larger queues, split
+into numbered pages with an index and previous/next links. Keep requested
+Clef batches ahead of individual cases, retaining separate score-group bulk
+buttons when a page contains more than one group. Scores must still cover the
+actual complete-passage proposal; pagination does not change its edit scope.
+Give each page a unique review ID, its exact item subset and its own decisions
+file. Preserve item IDs and maintain a manifest proving that the pages cover
+the full pending queue exactly once. Show per-page saved progress and restore
+saved decisions when returning to a page. Save before navigating away.
+
+Keep saved decisions on durable storage and host long reviews with the lifecycle and
+hydration checks in `~/.claude/skills/_shared/review-artifact/SERVING.md`. A fresh page
+starts unmarked; a return to the same frozen queue may restore its validated saved
+decisions, picks and notes, never unsaved guesses.
+
+Validate each saved export against that page's item subset before merging
+rulings into the full queue. A finished page does not complete the spell pass:
+missing pages, unmarked items and unresolved Discuss notes remain open. Do not
+apply corrections or advance to consistency/enhancement until the complete
+queue resolves. If earlier approvals are challenged, keep their history,
+quarantine questionable replacements and hold dependent pages until their
+wording and scores have been revalidated.
+
+For chat review (three or fewer), per the user's stated preferences (memories:
+`feedback_question_style`, `feedback_scope_discipline`,
+`feedback_vtt_spell_pass_confirm`), use TaskCreate to enumerate clusters and
+AskUserQuestion to walk them one at a time as multiple choice. Wait for the
+user's answer before recording a ruling or moving to the next cluster.
 
 **Cross-referencing Zoom's original (when a `.retranscribed` sibling
 exists — see Required input #7).** Before asking about a cluster, look up
@@ -816,23 +934,6 @@ real-world list in Phase 2: names in none of the registry, the module or
 party.yaml are asked once, as a group.) Mistakes here cost
 real corrections. Clustering already cuts the question count — don't
 compound that with silent dismissals.
-
-#### At volume, use Artifact mode instead of serial `AskUserQuestion`
-
-Clustering cuts question count, but a mature campaign's residual can still run
-to dozens of clusters and singletons per session — enough that a serial
-one-at-a-time chat walk exhausts the user before Phase 3 finishes, and an
-exhausted user starts rubber-stamping (the same failure mode this skill's
-Phase 2.5 exists to prevent for evidence quality — don't reintroduce it at
-the delivery stage). Once the queue is longer than a handful of clusters,
-offer **Artifact mode** (below): the shared review builder, one card per
-`(wrong-form → canonical)` pair, grouped by canonical.
-
-This does not relax the hard rule above — every new wrong→right mapping still
-needs the user's explicit confirmation, one candidate at a time. It changes
-*how* that confirmation is collected, not whether it's required. Below the
-volume threshold — a short residual, or a rerun where only a few new tokens
-surfaced — the chat/`AskUserQuestion` walk above is simpler.
 
 ### Phase 4 — record decisions
 
@@ -1127,8 +1228,12 @@ python ~/.claude/skills/vtt-spell-pass/state.py \
   processed <vtt-path>
 ```
 
-**Then carry the speaker labels onto the cleaned tape.** The `.cleaned.vtt` is
-unlabelled, like its raw. Build `transcript.cleaned.speakers.vtt` cue by cue:
+**Then verify the applicable speaker path.** For native labelled archives, assert
+unchanged cue count, timing lines and every speaker prefix after regeneration; do not
+reassign humans or PCs. If the archive is unlabelled and has a separately approved
+speaker layer, carry those labels onto the cleaned tape as follows. In that path the
+`.cleaned.vtt` is unlabelled, like its raw. Build `transcript.cleaned.speakers.vtt` cue
+by cue:
 the timing line from `.speakers.vtt`, its label, and the cleaned cue's text.
 The two files must have the same cue count and identical timing lines; stop if
 not. Copy the `.speakers.vtt` header `NOTE` and add one line naming the cleaned
@@ -1164,32 +1269,59 @@ Run data (`manifest.json`, `known_flat.txt`, the per-chapter folders) stays in
 the campaign under `--batch-dir`, default `<campaign>/notes/spell_pass_batch/`.
 Only the orchestrator writes the glossary.
 
-## Artifact mode (batch review)
+## Batch review page
 
-Replaces Phase 3 only. Phases 0–2.5 and 4–7 are unchanged, and the shell path
-stays exactly as documented. Full contract:
-`~/.claude/skills/_shared/review-artifact/CONTRACT.md`.
+Replaces Phase 3's chat walk whenever more than three questions are pending (and
+whenever the GM chose the batch page). Phases 0–2.7 and 4–7 are unchanged, and the
+shell path stays exactly as documented for three or fewer. Full contract:
+`~/.claude/skills/_shared/review-artifact/CONTRACT.md`; hosting, pagination and
+saved-state rules: `~/.claude/skills/_shared/review-artifact/SERVING.md`. Do not
+publish this review as a claude.ai Artifact.
 
 **Where the review files live.** This skill keeps its review record in the
-session directory, not `$SCRATCH`: `<session-dir>/spell_review/review_items.json`,
-`review.html`, `decisions.json`, and the id sidecar map
+session directory, not `$SCRATCH`: `<session-dir>/spell_review/review_items.json`
+(the queue), `review.html`, `decisions.json`, and the id sidecar map
 `spell_review/review_map.json`. They are `.json`/`.html`, so they cannot trip
 `sd_corrections`' `*.vtt` glob, and they are the only trace of the question the
 GM was actually asked. Nothing else this pass writes goes under the session
-directory (see "What this skill delivers").
+directory (see "What this skill delivers"). For a paginated queue, each page
+gets its own queue/page/decisions files plus the coverage manifest (Phase 3).
 
 ```bash
 REVIEW="<session-dir>/spell_review"; mkdir -p "$REVIEW"
-python ~/.claude/skills/_shared/review-artifact/build_review.py \
-    --in "$REVIEW/review_items.json" --out "$REVIEW/review.html"
+python ~/.claude/skills/vtt-spell-pass/render_review.py \
+  --queue "$REVIEW/review_items.json" \
+  --output "$REVIEW/review.html"
 ```
 
-Give the page a `reviewId` such as `vtt-spell-pass:<session>`, and never put a
-verdict in `state`. Your recommendation goes in the card's `guess`/`guessWhy`
-(required on every card you are not sure of), and the correction itself in `edit`
-so it shows first; see `_shared/review-artifact/CONTRACT.md`, "Card standard".
+`render_review.py` is a VTT-specific adapter over the shared review-artifact
+renderer (`_shared/review-artifact/build_review.py`), shared byte-for-byte with
+the Codex port. It turns each queue item into a card — title, the approve
+outcome, the reject outcome chosen by `reject_as`, and the verbatim evidence —
+derives a valid `reviewId` from `vtt-spell-pass:<target_vtt>`, lists
+`summary.auto_dismissed` and `summary.phase2_dropped` in the footer, and passes
+a queue-level `extraVerdicts` through to the page. The HTML is standalone,
+keeps no browser storage (a reload loses unsaved marks), opens unmarked unless
+the hosted page restores validated decisions from this same frozen queue, and
+exports the shared decision schema through Copy output or Save output. Never put
+a verdict in the queue: `decision`/`note` from an earlier run render as text,
+never as a pre-marked card.
 
-### The consent unit is the PAIR, never the cluster
+Serve it with `/tailscale-publish`, using the decision-saving server:
+
+```bash
+python3 ~/.claude/skills/_shared/review-artifact/serve_review.py \
+  --page "$REVIEW/review.html" --items "$REVIEW/review_items.json" \
+  --out "$REVIEW/decisions.json" --host "$(tailscale ip -4 | head -1)" --port 8765
+```
+
+Summarize the counts, hand over the capability URL, and keep the server running
+(prefer a durable managed process per SERVING.md for a long review). Fall back
+to the HTML path only when the user explicitly asks for a local review or the
+Tailscale address is unavailable — say which. Do not modify the glossary or
+transcript while the page is awaiting review.
+
+### The consent unit: pair or explicit complete-cue repair
 
 **This is not negotiable and it is why this skill produces more cards than the
 others.** The batch merger, `batch/merge_proposals.py`, states it directly:
@@ -1200,107 +1332,129 @@ others.** The batch merger, `batch/merge_proposals.py`, states it directly:
 > others. **Collapsing a group into one yes/no would approve hallucinated
 > members invisibly.**"*
 
-So one card per `(token → canonical)` pair. Group them by canonical in card
-order so the GM reads a canonical's members together, but never merge them
-into a single card, and never let approving one member imply another.
+Use one queue item per `(token → canonical)` pair for independent name
+decisions. Phase 2.7 also permits an explicitly bundled complete-cue repair;
+list every changed span and its exact write scope as that one consent unit. Do
+not turn an unrelated canonical cluster into one blanket approval. Group
+independent pair items by canonical in queue order so the GM reads its members
+together, but never let approving one independent pair imply another. Every
+member must retain its own count, context, and sibling verdict.
 
 ### A Table chatter button on every page
 
-Declare it in the items file, so the GM can dismiss out-of-game talk in one
-click instead of reading which reject a card means (OOTA ch004, 2026-09-25):
+Declare it at the top level of the queue, so the GM can dismiss out-of-game
+talk in one click instead of reading which reject a card means (OOTA ch004,
+2026-09-25); `render_review.py` passes it through to the page:
 
 ```json
 "extraVerdicts": [{"key": "chatter", "label": "Table chatter",
   "outcome": "Out-of-game talk, not a campaign name. Saved as ignored in <code>notes/.vtt_spell_pass_state.json</code>; the cue stays as spoken."}]
 ```
 
-It is an ignore, never a correction. Reject still carries the card's own `n`
-(usually "add to the known set" when `reject_as: known`).
+It is an ignore, never a correction. Reject still carries the card's own
+reject text (usually "add to the known set" when `reject_as: known`).
 
-### What is auto-applied, footer only
+### What needs no review
 
-- `action ∈ {leave_alone, add_to_known_set}` — no ruling needed.
-- `auto_dismissed[]` under the `batch/AGENT_BRIEF.md` gate (Phase 2.5): **`count == 1` AND
-  `kind == ordinary_words`**. Never on `inconclusive`, never on `count ≥ 2`.
-- Glossary rows that already exist — Phase 0's known-misspellings pass.
+- `action ∈ {leave_alone, add_to_known_set}` (batch proposals) — no ruling needed.
+- Glossary rows that already exist; Phase 0's known-misspellings pass applies
+  those deterministic rules.
+- Tokens Phase 2 drops as unambiguously non-campaign names. Summarize their
+  counts and reasons, but do not create queue items for them.
+- Candidates that pass the Phase 2.5 auto-dismissal gate (**`count == 1` AND
+  `ordinary_words`**; never `inconclusive`, never `count ≥ 2`).
 
-Name the counts in the `footer` so the GM can see what ran without them, and
-**list every auto-dismissed token by name** (token, count, sibling line) — a
-count alone does not let the GM pull one back.
+Record these in a top-level `summary` object — `phase2_dropped` and
+`auto_dismissed` as lists of `{token, count, reason}` — and **list every
+auto-dismissed token by name** (put the sibling line in `reason`); a count
+alone does not let the GM pull one back. `render_review.py` renders it into
+the page footer.
 
-### What becomes a card
+### What becomes a queue item
 
-`action ∈ {propose, propose_low_confidence, escalate, escalate_blocking}`.
-
-```json
-{ "id":  "vucherton__vukradin",
-  "t":   "<code>Vucherton</code> → <b>Vukradin</b> · 3 occurrences, 2 chapters",
-  "y":   "Apply the correction: add the row to <code>vtt_transcription_corrections.md</code>, lint, and record the 3 substitutions to <b>Vukradin</b> in <code>transcript_corrections.yaml</code> (Phase 7).",
-  "n":   "Not a garbling of Vukradin. Saved to <code>.vtt_spell_pass_state.json</code> as ignored, and never asked again.",
-  "ev":  "Verbatim: <em>…a no-skimming clause that Mr. Vucherton insisted…</em> · rule <code>edit_distance,metaphone</code> · confidence <code>medium</code> · sibling: <code>agent_corrected</code>" }
-```
+Every surviving candidate (batch: `action ∈ {propose, propose_low_confidence,
+escalate, escalate_blocking}`), including low-confidence and blocking cases.
+The queue must support correction, new-canon, ignore, chatter and discuss
+rulings.
 
 **Approve always means apply the correction; "real name, not a misspelling"
-comes back as reject.** Each card's `n` states which reject it is. When the
-evidence leaves open that the token is a real name (new canon — module hit,
-both transcriptions agree, a named thing in the line), write `n` as
-*"Not a misspelling — add <code>Vucherton</code> to the known set
-(<code>notes/vtt_known_additions.md</code>); no glossary row."* Otherwise `n`
-is the ignore text above. A token with no proposed canonical still gets an
-approve that corrects: `y` reads *"Misspelling — write the right form in the
-note; it becomes a glossary row"*, and its `n` is the known-set text. Never
-write a card whose approve keeps the token as it is.
+comes back as reject.** Each item's `reject_as` picks which reject its card
+offers: `ignore` (not a name; saved to state) or `known` (*"not a misspelling —
+add to the known set"*). Use `known` when the evidence leaves open that the
+token is a real name — a module hit, both transcriptions agreeing, a named
+thing in the line. An item with a null `canonical` defaults to `known`, and its
+approve asks the GM to name the right form in the note. Never write an item
+whose approve keeps the token as it is. Set `edit_mode: "targeted"` when the
+fix fails the Phase 4 case-insensitivity gate, so approve means a cue-scoped
+record entry, not a glossary row. Your recommendation goes in
+`recommended_decision` (required on every item you are not sure of).
 
-Card ids must round-trip to the pair. Use `<token>__<canonical>`, lowercased
-and non-alphanumerics collapsed to `_`, and keep a sidecar map in
-`spell_review/review_map.json` from id → `{token, canonical, section, count,
-reject_as}` (`reject_as` is `ignore` or `known`, matching the card's `n`) — the
-page returns ids only.
+```json
+{
+  "id": "vucherton__vukradin",
+  "token": "Vucherton",
+  "canonical": "Vukradin",
+  "section": "npcs",
+  "count": 3,
+  "chapters": 2,
+  "context": "...a no-skimming clause that Mr. Vucherton insisted...",
+  "reason": ["edit_distance", "metaphone"],
+  "confidence": "medium",
+  "sibling_verdict": "agent_corrected",
+  "reject_as": "ignore",
+  "recommended_decision": "approve_correction",
+  "decision": null,
+  "note": null
+}
+```
 
-**Always put the verbatim excerpt in `ev`.** A pair judged without its context
-is the exact failure the pair-consent rule exists to prevent.
+The queue's top level carries `target_vtt`, `session_dir`, `summary`,
+`extraVerdicts` and `items`. Item ids must round-trip to the pair. Use
+`<token>__<canonical>`, lowercased and non-alphanumerics collapsed to `_`, and
+keep a sidecar map in `spell_review/review_map.json` from id → `{token,
+canonical, section, count, reject_as}` — the page returns ids only. For
+paginated reviews, first retain and validate each page export separately;
+`decisions.json` is then the validated full-queue merge, with page IDs and
+source decision files recorded in the manifest.
 
-### Publish, then stop
+**Always put the verbatim excerpt in `context`.** A pair judged without its
+context is the exact failure the pair-consent rule exists to prevent.
 
-Hand over the link and **stop**.
+### Hand off, then stop
 
-**Two ways the save reaches you, and one that is forbidden.**
-
-- **The notification.** Publishing arms a live subscription on this session. When
-  the GM saves, an `artifact-changed` task-notification naming this artifact
-  arrives on its own — **that is the save signal.** Act on it: read the page with the `Artifact` tool (CONTRACT step 5)
-  and read the decisions without waiting to be told. It can lag (the subscription
-  arms in the background), and it only lives as long as the session that
-  published.
-- **The GM's word.** If the session was restarted, or the notification never
-  comes, the GM simply says they are done. Same action.
-- **Never poll.** Not on a timer, not "just checking" — the two routes above
-  cover every case, and a poll loop burns a turn per check for nothing.
-
-A notification means *the page was republished*, nothing more. It is not the GM
-speaking and it is not approval of anything: the decisions come from the state
-block, and `read_decisions.py` still refuses a page whose `savedAt` is null.
-
-Then read the page with the `Artifact` tool (CONTRACT step 5) and run `read_decisions.py` against the same items
-file, writing the rulings beside it:
+Give the user the Tailscale index/page URL (or the HTML path for an explicitly
+requested local review) and **stop**. Resume when the GM says they have saved
+— **never poll**, not on a timer, not "just checking". For paginated queues,
+read each page as it is saved and report remaining pages without inferring
+that they are approved. Validate every export against the exact page subset:
 
 ```bash
 python ~/.claude/skills/_shared/review-artifact/read_decisions.py \
-    --html <saved-artifact.html> --items "$REVIEW/review_items.json" \
-    --out "$REVIEW/decisions.json"
+    --in "$REVIEW/decisions.json" --items "$REVIEW/review_items.json"
 ```
+
+It exits 1 on an export with no `savedAt` (never read that as "approved
+nothing") and 2 on an unknown id, a bad verdict, or an export from a different
+queue. Never infer approval from the HTML or queue file's mere existence or
+modification time. A "done" message triggers read-back; it does not approve
+unmarked cards or override discussion notes.
 
 ### Verdict mapping — feeds Phase 4 unchanged
 
 | verdict | action |
 |---|---|
-| **approve** | apply the correction: `add_to_glossary.py --wrong <token> --right <canonical> --section <matching the canonical's EXISTING row>` (the canonical from the note when the card had none; no canonical anywhere → treat as discuss) |
-| **reject**, `reject_as: known` (`n` reads "not a misspelling — add to the known set") | append `<token> — <context excerpt> — <date>` to `notes/vtt_known_additions.md`; no glossary row |
+| **approve**, proposed canonical exists | apply the correction: `add_to_glossary.py --wrong <token> --right <canonical> --section <matching the canonical's EXISTING row>`; when the item says `edit_mode: targeted`, add a cue-scoped entry to `transcript_corrections.yaml` in Phase 7 instead of a glossary row |
+| **approve**, proposed canonical is null | apply the correction with the canonical the GM named in the note; no canonical in the note → treat as **discuss** |
+| **reject**, `reject_as: known` | append `<token> — <context excerpt> — <date>` to `notes/vtt_known_additions.md`; no glossary row |
 | **reject**, `reject_as: ignore` | `state.py ignore "<token>"` |
-| **chatter** (Table chatter) | `state.py ignore "<token>"`, regardless of the card's `reject_as`. The cue stays as spoken. |
+| **chatter** (Table chatter) | `state.py ignore "<token>"`, regardless of the item's `reject_as`. The cue stays as spoken. |
 | **discuss** + note naming a canonical | treat as approve with the GM's canonical, not the proposed one |
-| **discuss**, no note | back to the shell, grouped with the other discussed pairs |
+| **discuss**, no note | back to the shell, grouped with the other discussed pairs (`AskUserQuestion` if three or fewer remain, otherwise a follow-up review page) |
 | **unmarked** | undecided — leave the pair for the next run and say so |
+
+Retain the original saved export when a later chat answer resolves Discuss or
+unmarked items; record the follow-up options, the GM's reply and the derived
+ruling separately.
 
 Then Phase 5 as written: **lint before applying.** `lint_glossary.py` exit 1
 blocks the run — a batch of approvals is exactly when a `doubling` or

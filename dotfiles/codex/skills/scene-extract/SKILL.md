@@ -22,15 +22,31 @@ when one does not.
 
 ## Resolve the inputs and UI command
 
-Use the session directory established by the user or conversation. Resolve,
-as absolute paths:
+Use the session directory established by the user or conversation. If none
+is named, list recent session directories with
+`ls -td -- summaries/*/ | head -10` and ask in chat which one to use before
+reading any files there. Resolve the selected campaign root as `CAMPAIGN`,
+then resolve the party prose document through mneme's declared corpus:
 
-- The reviewed `session-summary.md`, containing `## Scenes`.
+```bash
+python3 ~/.codex/skills/_shared/corpus/corpus_files.py party --campaign-dir "$CAMPAIGN"
+```
+
+Use the unique returned path with the basename `party.md` as `PARTY`. If the
+helper refuses or no unique applicable path is returned, stop and report it.
+Never substitute a hardcoded path such as `docs/party.md` or a directory
+search.
+
+Resolve, as absolute paths:
+
+- The named session's Stage 1 `session-summary.md`, containing `## Scenes`,
+  paired with its VTT. This is the explicit staged input for the run; a
+  different reviewed corpus summary is not a substitute.
 - The exact VTT used to generate that summary, preferably the established
-  cleaned transcript. Consult generation logs in `<session>/logs/` if
-  multiple VTTs are ambiguous.
-- The configured party document, `config/party.yaml`, and
-  `config/players.yaml` (or an established session-local players file).
+  cleaned transcript (`*.cleaned.vtt` over the raw Zoom file). Consult
+  generation logs in `<session>/logs/` if multiple VTTs are ambiguous.
+- `PARTY` from mneme, `config/party.yaml`, and `config/players.yaml` (or a
+  session-local `players.session.yaml` handed over by `$session-doc-run`).
 - `config/session_doc.yaml`. A workspace may have no root `config.yaml`,
   only `config/`.
 
@@ -111,8 +127,12 @@ sm = speaker_map(load_players_config(Path('<abs players.yaml>')),
                  load_party_config(Path('<abs party.yaml>')))
 out = normalize_vtt_speakers(Path('<abs vtt>').read_text(), sm).splitlines()
 print('speaker_map:', sm)
+print('GM lines:', sum(1 for l in out if l.startswith('GM:')))
 print('UNREWRITTEN:', sum(1 for l in out if l.startswith(tuple(<surveyed labels>))))"
 ```
+
+`normalize_vtt_speakers` takes `(vtt_text, speaker_map)`; the old
+`gm_player` argument and `--gm-player` flag are gone.
 
 If every label resolves and `UNREWRITTEN` is 0, proceed without questions.
 If any label does not resolve (a new or absent player, a stand-in, a new
@@ -157,18 +177,19 @@ with model and effort illustrating the user's selected settings rather than
 universal defaults:
 
 ```bash
-"$(command -v scene_extract)" <generation-vtt> \
+nohup "$(command -v scene_extract)" <generation-vtt> \
   --summary <session>/session-summary.md \
   --output-dir <session>/<raw extraction dir> \
   --backend codex-cli \
   --model gpt-6-astra \
   --codex-reasoning-effort medium \
-  --party <campaign>/docs/party.md \
+  --party "$PARTY" \
   --party-config <campaign>/config/party.yaml \
   --players-config <campaign>/config/players.yaml \
   --max-tokens 8192 \
   --batch-scenes \
-  --batch-max-tokens 32000
+  --batch-max-tokens 32000 \
+  > <session>/logs/scene_extract.log 2>&1 &
 ```
 
 Substitute resolved paths and requested settings.
@@ -208,7 +229,10 @@ running that it re-extracts every scene, snapshots changed prior content to
 `<file>.prev`, and clears any `<file>.reviewed` marker. Never delete existing
 outputs or snapshots to force a fresh run.
 
-Use a pollable process/session and provide concise progress updates.
+Run it in the background with its log under `<session>/logs/` (or as a
+pollable process/session) and provide concise progress updates. Python
+block-buffers stdout when it is not a tty, so the log stays empty until exit;
+watch the output directory (or `.prev` files on a re-run) for progress.
 A bundled call can remain quiet for several minutes before saving all scenes;
 silence alone is not failure or grounds for a duplicate call. On an actual
 failure, preserve diagnostics and partial outputs, report what completed,
@@ -216,6 +240,12 @@ and resolve the cause before retrying. Do not silently switch providers,
 models, or reasoning effort.
 
 ## Verify and hand off
+
+Do not trust a `WARNING: claude -p hit its output ceiling` banner (claude-code
+backend) either way: it fires on `num_assistant_events > 1`
+(`campaignlib/api/backends.py`), a turn-count heuristic rather than ceiling
+detection, and appears on almost every scene even at 32k. Check the
+artifacts instead.
 
 Confirm successful exit and one nonempty file per expected scene, with scene
 summary and verbatim-moments sections. Use the command's parsed scene list,
@@ -235,10 +265,11 @@ python3 -m session_doc.sd_verify_quotes \
 ```
 
 This check calls no model and does not annotate or edit the extractions.
-Exit 1 means findings; exit 2 means verification failed to run. Read the
-report when findings occur and summarize verified, near, unverified, and
-refused results as applicable. Quote verification checks covered wording,
-not speaker identity, completeness, or prose correctness.
+Exit 0 is clean; exit 1 means findings; exit 2 means verification failed to
+run — report exit 2 as "not verified", never as clean. Read the report when
+findings occur and summarize verified, near, unverified, and refused results
+as applicable. Quote verification checks covered wording only, not speaker
+identity, completeness, or truncation, so it does not replace the census.
 
 Then census the output for truncation and label shape, with absolute paths
 (a glob that matches nothing prints zero and reads like a clean result):
@@ -282,13 +313,66 @@ action beats have the same shape as `**[GM]**`. Read the census with care:
 Do not automatically create an attribution queue, HTML review page, or extra
 manifest. Retain the command's generation log and quote report. If obvious
 attribution concerns appear, flag them without silently fixing them; a full
-attribution or consistency review is separate work when requested. When the
-user does request an attribution queue, list context annotations such as
-`**GM** — *voicing Sister Maela*` with `file:line`, and split them into
-third-person narration (label correct) and first-person voicing (label
-wrong).
+attribution or consistency review is separate work when requested.
 
 End with generated/expected scene counts, a link to the extraction directory,
-the quote-check outcome, and the census findings. Do not edit the VTT or
-source summary, smooth dialogue, remove mechanics or recap, plan narration,
-or generate narration as part of extraction.
+the backend that ran, the quote-check exit code and counts, and the census
+findings. Then suggest the next stages and stop:
+
+> Extraction done — N/M scenes in `<dir>`. Next: `$session-summary-consistency`,
+> then `$voice-smooth`. Say if you want the speaker-attribution queue built first.
+
+Do not auto-advance to voice-smooth or fable-narration. Do not edit the VTT
+or source summary, smooth dialogue, remove mechanics or recap, plan
+narration, or generate narration as part of extraction.
+
+## On request: the attribution review queue
+
+Build this only when the user asks. It targets what the saved map cannot
+express: one person voicing several characters (sidekicks, henchmen, an
+absent player's PC), where the GM-overwrite rule labels every GM-voiced
+sidekick line `GM`. If the voicing map is not already known, ask in chat for
+just the missing pieces: which extra characters each person voices.
+
+```bash
+python3 - <<'PY'
+import glob, re, os
+D = "<abs output dir>"
+tot = 0
+for f in sorted(x for x in glob.glob(os.path.join(D, "*.md")) if not x.endswith((".prev", ".reviewed"))):
+    hits = []
+    for i, l in enumerate(open(f), 1):
+        m = re.match(r'^\*\*\[?([^*\]—]+?)\]?\*\*\s*—\s*\*(.+?)\*', l)
+        if m and re.search(r'<sidekick names, pipe-separated>', m.group(2)):
+            hits.append((i, m.group(1), m.group(2)))
+    tot += len(hits)
+    if hits:
+        print(f"\n{os.path.basename(f)}  ({len(hits)})")
+        for i, s, c in hits:
+            print(f"  :{i:<4} **{s}** — *{c[:58]}*")
+print(f"\nTOTAL: {tot} blocks to rule on")
+PY
+```
+
+This works because the extractor annotates the context field
+(`**GM** — *voicing Sister Maela*`) rather than silently absorbing the line.
+Split the queue: third-person narration of a sidekick (`*narrating Pip's
+turn*`) keeps the correct `GM` label; first-person voicing (`*voicing Sister
+Maela*`) is a wrong label that corrupts POV narration and must be fixed
+before voice-smooth. Present it with `file:line` per entry — in chat if 3 or
+fewer, otherwise on a review page — and stop.
+
+## Notes
+
+- Working directory drifts after any `cd`. Use absolute paths in the
+  verification scripts: a glob that silently matches nothing reports
+  `0 scene file(s)` or `TOTAL: 0`, which reads exactly like "no problems
+  found."
+- If the CLI's own preflight aborts with `speaker-mismatch`, the message
+  blames a wrong or stale VTT. That is one cause; a display name missing from
+  `players.yaml` is at least as likely, and a label the survey never saw is
+  likelier still. Re-run the label survey and dry-run before concluding the
+  recording is wrong.
+- Related: `$gmassist-precheck` runs before this (validates the scene
+  structure); `$session-summary-consistency` and `$voice-smooth` run after;
+  `$session-doc-run` hands over any session-local players file.

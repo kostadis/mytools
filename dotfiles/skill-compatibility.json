@@ -1,7 +1,7 @@
 {
   "skills": [
     {"name": "audio-to-vtt", "status": "candidate", "reason": "The workflow is useful from either harness but currently assumes Claude tool names and a DGX-specific local command path.", "missing_codex_equivalent": "A Codex adapter for the DGX execution and human-choice checkpoints."},
-    {"name": "batch-chapters", "status": "claude-only", "reason": "Claude entry point for the paired _shared/batch-chapters adapter (Artifact review pages, general-purpose agents). Codex's counterpart is codex/skills/_shared/batch-chapters/SKILL.md, a location the 'ported' check does not look in."},
+    {"name": "batch-chapters", "status": "claude-only", "reason": "BATCH.md, batch.py, briefs and tests live once in shared/skills/_shared/batch-chapters and both harnesses link them; this Claude entry SKILL.md is paired with codex/skills/_shared/batch-chapters/SKILL.md, a location the 'ported' check does not look in."},
     {"name": "campaign-chapter-review", "status": "candidate", "reason": "The campaign-aware editorial workflow applies to Codex, but its review and edit handoff has not been adapted.", "missing_codex_equivalent": "A Codex review page queue and separate-revision apply flow."},
     {"name": "campaign-prep", "status": "ported", "reason": "The grounding-document loader is harness-neutral; the Codex adapter in codex/skills/campaign-prep uses Codex tool wording and campaign-root discovery."},
     {"name": "campaign-recall", "status": "candidate", "reason": "Chronological, source-verbatim recall is useful in Codex, but the checked-in skill assumes the Claude zvec-grep installation.", "missing_codex_equivalent": "A declared Codex semantic-search provider and fallback behavior."},

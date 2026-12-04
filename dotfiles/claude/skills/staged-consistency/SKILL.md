@@ -1,7 +1,7 @@
 ---
 name: staged-consistency
 description: Run consistency checks at every LLM-pipeline boundary (gm-assist → session-summary → scene extractions → narration) with a human-review gate between stages. Use when the user invokes /staged-consistency [session-dir] and wants the multi-stage check rather than a one-shot. Prevents fix-propagation drift where stale per-scene quotes silently re-inject errors into the next narration run.
-tools: Bash, Read, Write, Edit, Glob, AskUserQuestion, Artifact, WebFetch
+tools: Bash, Read, Write, Edit, Glob, AskUserQuestion, Agent, Skill
 ---
 
 # Staged Consistency
@@ -9,6 +9,8 @@ tools: Bash, Read, Write, Edit, Glob, AskUserQuestion, Artifact, WebFetch
 Run the multi-stage consistency check pattern documented in `$CAMPAIGNS_ROOT/STAGED_CONSISTENCY_HOWTO.md` (`$CAMPAIGNS_ROOT` defaults to `~/src/campaigns`). The pattern: a `check_consistency.py` run gated by a human-review/fix cycle at each LLM extraction boundary in the session-doc pipeline — gm-assist, session-summary, scene extractions, and (optionally) the final narration.
 
 The point of this skill is to **catch verbatim transcription errors before they reach the narrator**. A single late-stage check misses the per-scene-quote layer, which is the layer that silently re-injects errors into every subsequent narration run. See `STAGED_CONSISTENCY_HOWTO.md` for the rationale.
+
+**Keep each ruling's target layer explicit.** A native human speaker label does not settle which PC voiced a line; a summary-only naming choice does not amend the tape or the registry. State persistent facts as current-session or previous-session facts, and distinguish plans from completed actions and impressions/claims from established outcomes. Carry an unresolved source discrepancy as a note, with the exact evidence and scope, rather than silently rewriting an earlier layer. Batch application and resume rules are in `~/.claude/skills/_shared/batch-chapters/BATCH.md`.
 
 **Where this sits:** phase 0 runs after `/vtt-spell-pass` and **before** `enhance_summary` (it checks the spec the enhancement renders from); phase 1 runs on its output, before `/remove-recap` and `/scene-extract` (together they supersede `/gmassist-precheck`); phase 2 after `/session-summary-consistency`; phase 3 on the final selected narration. Full order: `~/src/CampaignGenerator/docs/design/SkillPipelineOrder.md`.
 
@@ -132,19 +134,20 @@ Tell the user which stages were found and what will be checked. Some sessions ma
 
 When only Stage 0 exists, offer the choice explicitly rather than defaulting: run Stage 0 alone; run Stage 0 plus a hand VTT sweep of whatever attribution is most at risk; or stop and run the pipeline first.
 
-### 1. Choose the review mode
+### 1. Choose the Stage 2 call shape; review delivery follows the count
 
-Once the inventory is in, one `AskUserQuestion`:
+Once the inventory is in, one `AskUserQuestion`, asked every run (do not remember a default):
 
-> **Review each stage's findings in an artifact, or here in the shell?**
-> - **Artifact** — one page per stage at a single URL, mark the rulings at your own pace, save once per stage.
-> - **Shell** — the severity table and "Going 1x1?", the way this skill has always worked.
+> **Stage 2 call shape — grouped or per-scene?**
+> - **Grouped** — every scene in one `check_consistency.py` call, findings ruled on one review page for the stage (step 5).
+> - **Per-scene** — one `/consistency-check` per scene, gated scene by scene.
 
-Ask this every run; do not remember a default. In artifact mode the severity
-table is still presented in the shell — it is the at-a-glance summary — but
-the *rulings* move to the page. See **Artifact mode** below. At Stage 2 this is
-also the grouped-vs-per-scene choice (step 5), which is why it is settled before
-any check runs.
+Where the rulings are made is **not** a question; it follows the count, per stage:
+
+- **3 or fewer** pending questions/approvals → ask them in chat (`AskUserQuestion`, or the "Going 1x1?" walk).
+- **More than 3** → a Tailscale review page for that stage (see **Review page** below). Never a claude.ai Artifact.
+
+The severity table is always presented in chat — it is the at-a-glance summary — whichever route the rulings take.
 
 ### 2. Locate the script, resolve config, and choose prep
 
@@ -236,77 +239,92 @@ Sort by severity (Critical first). Number issues sequentially across the whole t
 
 **Never auto-advance on a zero count from the banner.** `check_consistency.py` counts the literal string `**Location**`, but models routinely emit `**Location:**`, so `No issues found.` is an unreliable false negative while the body lists a dozen issues. Derive your own count from the saved report the way `/consistency-check` step 4 does: the finding delimiter changes from run to run, even for the same stage on the same campaign, so no single pattern is safe. `grep -c "^### "` can return a confident 0 on a report with twelve findings, and `^- \*\*` can return 48 against 12. Run every candidate pattern, read enough of the body to see which one matches, and record the delimiter you counted. Advance automatically only when *your* count is zero and you have read the body. (A grouped Stage 2 report counts differently — see step 5.) Likewise, if `--backend claude-code` printed an auto-continuation warning, inspect the report for a seam before believing any count.
 
-### Artifact mode (batch review)
+### Review page (more than 3 rulings at a stage)
 
-Chosen in step 1. Replaces the "Going 1x1?" adjudication at each stage. The
+Chosen by the count rule in step 1. Replaces the "Going 1x1?" adjudication at that stage. The
 severity table, the stage order, the fix-propagation pass and the final summary
-are all unchanged. Full contract: `~/.claude/skills/_shared/review-artifact/CONTRACT.md`.
+are all unchanged. Full contract: `~/.claude/skills/_shared/review-artifact/CONTRACT.md`;
+serving and lifetime rules: `~/.claude/skills/_shared/review-artifact/SERVING.md`.
 For more than one chapter at a time (a general-purpose agent and a page per chapter, plus read-back, all-or-nothing apply and manifest), use `/batch-chapters`; its mechanics are in
 `~/.claude/skills/_shared/batch-chapters/BATCH.md`.
 It pays off most at Stage 2's normal scale — 8–10 scenes, 5–15 findings each,
 60+ findings total — where a chat 1x1 walkthrough is exhausting for both sides
 (Phandalin Ch. 3, 2026-08-17: a 64-finding, 8-scene Stage 2).
 
-#### One page per stage, one URL for the run
+**Do not publish claude.ai Artifacts for these pages.** Serve them on the tailnet through `/tailscale-publish` with the shared decision server.
 
-**Publish once per stage, republishing to the same `file_path` so the URL
-never changes.** This is the whole point of the staged pattern: a stage-1
-error ruled on now is fixed in one file, and stage 2 runs on corrected input
-instead of copying the error forward. Do not collate all stages into a single
-end-of-run page — that gives up the gate the skill exists for.
+#### One page per stage — never one end-of-run page
 
-Sequence per stage: run the check (at Stage 2, the grouped call — step 5) →
+This is the whole point of the staged pattern: a stage-1 error ruled on now is
+fixed in one file, and stage 2 runs on corrected input instead of copying the
+error forward. Do not collate all stages into a single end-of-run page — that
+gives up the gate the skill exists for.
+
+Sequence per stage: run the check (at Stage 2 grouped, the grouped call — step 5) →
 VTT-adjudicate every finding exactly as you would 1x1 (still required) → present
-the severity table in the shell → build the items → publish → **stop** → the save
+the severity table in chat → build the items → render → serve → **stop** → the save
 comes back → read back → apply → **then** start the next stage.
 
-⛔ **Name the items file for the stage. The page keeps one name all run.**
+⛔ **Every file is per stage: items, page and decisions.** A later stage must never
+overwrite the question an earlier stage asked — that card text and its evidence is
+what step 9's `consistency_report_stage<N>_*.md` is written from, and what step 0
+of the *next* run reads to avoid re-asking a settled question. Neither the applied
+diffs nor `decisions_stage<N>.json` can reconstruct it. (Phandalin Ch 50,
+2026-08-28: stages 0 and 1 had to be rebuilt from diffs and the GM's saved notes;
+the card wording was unrecoverable.) Give each stage its own `reviewId`
+(e.g. `<chapter>:stage-<N>`).
+
+**At most 100 decision items per page.** Above that, split the stage's queue into
+pages, each with its own review ID, exact item subset and decisions file, covering
+every item exactly once (SERVING.md).
 
 ```bash
-python ~/.claude/skills/_shared/review-artifact/build_review.py \
-    --in  <session-dir>/staged_review/review_items_stage<N>.json --out <session-dir>/staged_review/review.html
+REVIEW=~/.claude/skills/_shared/review-artifact
+python3 "$REVIEW/build_review.py" --save local \
+    --in  <session-dir>/staged_review/review_items_stage<N>.json \
+    --out <session-dir>/staged_review/review_stage<N>.html
+python3 "$REVIEW/serve_review.py" \
+    --page  <session-dir>/staged_review/review_stage<N>.html \
+    --items <session-dir>/staged_review/review_items_stage<N>.json \
+    --out   <session-dir>/staged_review/decisions_stage<N>.json \
+    --host <current tailscale IPv4> --port <port>
 ```
 
-Every card follows the review-artifact **Card standard** (`_shared/review-artifact/CONTRACT.md`): the exact before → after goes in `edit`, which renders first in bold, and every card you are not confident about carries your pick in `guess`/`guessWhy`.
+Follow `/tailscale-publish` for the bind address, process lifetime (run it in the
+background, or a managed service for a long review; reuse a healthy existing
+review server) and diagnostics. GET the capability URL once to confirm it serves
+and shows **Save to VM**, give the GM that URL, and keep the server running until
+the save is read back.
 
-Read back to `<session-dir>/staged_review/decisions_stage<N>.json` the same way. Only `--out` is
-shared, and it has to be: the artifact URL follows the `file_path`, so a
-per-stage html name would claim a second URL. Everything else is per stage.
-Reuse one `review_items.json` and stage 2 overwrites the stage-0 and stage-1
-card text — the question the GM was actually asked and the evidence beside it —
-which is what step 9's `consistency_report_stage<N>_*.md` is written from, and
-what step 0 of the *next* run reads to avoid re-asking a settled question.
-Neither the applied diffs nor `decisions_stage<N>.json` can reconstruct it.
-(Phandalin Ch 50, 2026-08-28: stages 0 and 1 had to be rebuilt from diffs and
-the GM's saved notes; the card wording was unrecoverable.)
+Every card follows the review-artifact **Card standard** (`CONTRACT.md`): the exact before → after goes in `edit`, which renders first in bold, and every card you are not confident about carries your pick in `guess`/`guessWhy`.
 
-**Two ways the save reaches you, and one that is forbidden.**
+**Audio evidence.** When a ruling depends on uncertain recorded wording and the
+matching audio is available, put an inline original-audio player on that card
+(the GM preferred this layout in Hillsfar chapter 38). Follow
+`~/.claude/skills/_shared/review-artifact/AUDIO.md` for the clip, the
+transcript/ASR comparison, provenance, and the unchanged decision gates.
 
-- **The notification.** Publishing arms a live subscription on this session. When
-  the GM saves, an `artifact-changed` task-notification naming this artifact
-  arrives on its own — **that is the save signal.** Act on it: read the page with the `Artifact` tool (CONTRACT step 5)
-  and read the decisions without waiting to be told. It can lag (the subscription
-  arms in the background), and it only lives as long as the session that
-  published.
-- **The GM's word.** If the session was restarted, or the notification never
-  comes, the GM simply says they are done. Same action.
-- **Never poll.** Not on a timer, not "just checking" — the two routes above
-  cover every case, and a poll loop burns a turn per check for nothing.
+**How the save reaches you.** The GM presses **Save to VM**, which writes the
+validated decisions file, and then tells you they are done. Fallbacks: they paste
+the exported JSON, or point you to the downloaded file. **Never poll**, and never
+infer a save from a page load, the HTML or decisions file's existence or mtime, or
+browser storage.
 
-A notification means *the page was republished*, nothing more. It is not the GM
-speaking and it is not approval of anything: the decisions come from the state
-block, and `read_decisions.py` still refuses a page whose `savedAt` is null.
+Validate the export before applying anything:
 
-**One subscription per stage.** Each republish re-arms it, so the notification
-for stage 2 names the same artifact as stage 1 — check that the state's
-`savedAt` is newer than the one you already processed before treating it as a
-fresh set of rulings.
+```bash
+python3 "$REVIEW/read_decisions.py" \
+    --in  <session-dir>/staged_review/decisions_stage<N>.json \
+    --items <session-dir>/staged_review/review_items_stage<N>.json
+```
 
-**Publishing the next stage's page is refused once, and that is expected.** The GM's save republishes the page, so the live version is newer than the one this session last published, and the Artifact tool refuses the next stage's publish and hands you that live version to merge. Its only new content is the previous stage's saved state block. Check that those decisions are already on disk in `decisions_stage<N-1>.json`; if they are, there is nothing to merge, because the new stage's page is meant to replace the old cards. Then publish the same file again unchanged, which the tool accepts. If they are not on disk, read them back first (CONTRACT step 5); publishing over an unread save loses it. (OOTA ch003 Stage 1, 2026-09-25.)
+It exits non-zero on an unsaved, stale or foreign export — stop there. Then apply
+the approved fixes, take every `discuss` item into one grouped chat pass, carry
+unmarked ids forward as unresolved, and only then advance to the next stage. A
+"done" message triggers read-back; it does not approve unmarked cards.
 
 Set the `eyebrow` to `<campaign> · <chapter> · stage N — <filename>` so the GM
-can tell which stage they are looking at after a republish. Keep `title`
-stable across the run so the artifact keeps one identity in the gallery.
+can tell which stage they are looking at.
 
 #### What is auto-applied, footer only
 
@@ -366,7 +384,7 @@ bullets, Items), not just the first place the fact appears.
 authorizes the *content* of, say, a GitHub comment drafted from a finding;
 posting it is a separate yes in chat. Record the resulting URL in the manifest.
 
-Manifest each ruling like any other (step 8), noting it came via the artifact
+Manifest each ruling like any other (step 8), noting it came via the review page
 and whether a `discuss` item was settled from the note or needed back-and-forth.
 
 ### 3. Stage 0 — gm-assist check
@@ -428,7 +446,7 @@ Plus the classic session-summary catches: cross-section contradictions (Summary 
 Stage 2 has **two call shapes**. Which one you use follows the review mode chosen in step 1 — settle it with the user *before* running anything:
 
 - **Interactive (per-scene).** Run `/consistency-check` once per scene extraction (`scene_extractions/` or `scene_extractions_new/`, whichever this session has — step 0) in numbered order, present a severity table per scene, and gate each scene on the previous one's fixes. Unchanged.
-- **Batch (grouped).** Pass **every selected scene path, in scene order, to one `check_consistency.py` invocation**. The script audits all of them in a single model call: the shared material (system prompt, canon section, `campaign_state` + `world_state`, registry, glossaries, prep) is transmitted once instead of N times, and the model must return one result section per scene plus one cross-scene section. Use this in artifact mode.
+- **Batch (grouped).** Pass **every selected scene path, in scene order, to one `check_consistency.py` invocation**. The script audits all of them in a single model call: the shared material (system prompt, canon section, `campaign_state` + `world_state`, registry, glossaries, prep) is transmitted once instead of N times, and the model must return one result section per scene plus one cross-scene section. Use this when the rulings will go to a review page.
 
 In both shapes, exclude `.prev`, `.reviewed` and `.scaffold` scene files and enumerate the scenes explicitly. **Never say "all" and never let a shell glob decide the list** — the manifest has to record exactly which documents were audited, and in grouped mode the order you pass is the order attribution is keyed to.
 
@@ -452,7 +470,7 @@ Spell every scene out as a literal path in scene order — the `...` above is a 
 
 **The grouped run is fail-closed. A failure is a stopped stage, not a prompt to retry differently.** On any setup, login, model, timeout, empty-result, context or grouped-protocol error:
 
-- stop Stage 2 — do not build the artifact or review page, and do not write the Stage 2 manifest;
+- stop Stage 2 — do not build the review page, and do not write the Stage 2 manifest;
 - do not quietly retry per scene, split the batch, or switch backends. Each of those audits something different from what just failed, and reporting it as the same run is the lie this rule exists to prevent. Changing the shape is fine *if you say so* and re-record it;
 - an older `consistency_report_stage2_scenes.md` is history, not evidence this run succeeded. The script validates first and replaces the report atomically, so a failed run leaves the previous file untouched — check its timestamp before you believe it.
 
@@ -481,7 +499,7 @@ When applying fixes to verbatim quotes:
   - Example: `**GM** — *voicing Prutha (transcript per session-prep canon; raw Otter capture said "my uncle Seidan comes for everyone" — a mishearing of "great-uncle said dawn")*`
 - **Do not strip table chatter, jokes, or player improvisations** that the table values. Some "errors" the check flags are intentional flavor. The Phandalin "blacklist" / "blood money list" terminology is real OOC table vocabulary — preserve it.
 
-In the interactive shape, after each scene's fixes ask: "Continue to next scene, or revisit this one?" Don't auto-advance through all scenes silently. In the grouped shape that gate moves to the artifact rather than disappearing: the grouped report is advisory until the user rules on it, and every finding still needs an explicit Accept / Reject / Discuss before an edit lands. **This is the stage where finding counts routinely justify artifact mode** (step 1) instead of a 1x1 walkthrough per scene. One grouped call plus one artifact page is the flow that scales.
+In the interactive shape, after each scene's fixes ask: "Continue to next scene, or revisit this one?" Don't auto-advance through all scenes silently. In the grouped shape that gate moves to the review page (or to chat, if 3 or fewer rulings) rather than disappearing: the grouped report is advisory until the user rules on it, and every finding still needs an explicit Accept / Reject / Discuss before an edit lands. **This is the stage where finding counts routinely exceed the 3-question threshold** (step 1). One grouped call plus one review page is the flow that scales.
 
 ### 6. Stage 3 — narration check (optional)
 

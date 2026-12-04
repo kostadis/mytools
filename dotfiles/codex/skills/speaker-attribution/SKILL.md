@@ -17,8 +17,15 @@ transcript has no usable names), and **auditing** real names that are a
 voice-profile guess the GM knows to be wrong. Use this before scene extraction
 and narration; running it after means re-extracting. If existing speaker
 identities are reliable and only their timestamps need alignment, that is a
-transcript alignment/rebuild task. Do not redo identity attribution to fix a
-timeline.
+transcript alignment/rebuild task (`transcript-rebuild`; provenance.md has the
+routing table). Do not redo identity attribution to fix a timeline.
+
+**Pipeline position.** After any audio re-transcription or `transcript-rebuild`.
+Next is `vtt-spell-pass` on the **unlabelled** tape, then re-apply this skill's
+approved mapping to the `.cleaned.vtt`, then enhancement and staged-consistency
+phase 0/1. The whole order, and why, is in
+`~/src/CampaignGenerator/docs/design/SkillPipelineOrder.md`, the single
+statement of it; this skill keeps no copy. Run it **before** scene extraction.
 
 The three references hold the detail, the worked incidents and the numbers
 behind every rule below. They are shared byte-for-byte with the Claude copy.
@@ -140,7 +147,12 @@ the user's behalf.
 
 Only spark2 has the `diarize` and `audio-to-vtt` environments; run Spark jobs
 one after another there. Detach remote jobs fully (`ssh -f`, all three streams
-redirected) and retry CUDA once after an OOM before falling back.
+redirected: `</dev/null >/dev/null 2>&1 &`), poll the job's log file rather than
+waiting on buffered output, and retry CUDA once after an OOM before falling
+back. The landmines (absolute remote paths, re-copying `diarize_remote.py`
+every run, positive staging checks, `HF_HOME=~/.cache/diarize-hf`,
+`community-1` not `3.1`, `num_speakers` = people, confirming `running on cuda`,
+never piping through `tail`) are in acoustic-workflow.md.
 
 **Raw audio, edited transcript:** diarize the raw audio, get word timestamps
 with `audio-to-vtt/spark/words_remote.py` on spark2, then run
@@ -186,6 +198,18 @@ are dropped from agreement and no GM cue gets `[?]`. Two players can also end up
 merged in the bin the split took. After the mapping is approved, compute
 agreement by name and give the GM the full list of disagreeing cues.
 
+**A Zoom per-participant VTT as the second clustering.** When each person had
+their own connection, convert the Zoom cues to a turns JSON and pass it as
+`--md`. Map every Zoom display name to a short player name **explicitly**, from
+`players.yaml` or an earlier GM-approved run record, and fail on any label not
+in the map. People join under a PC's name, a full name or a nickname, and a
+guessed mapping is an attribution ruling nobody made. When pyannote merges two
+players, name the one with their own feed through `--md-label`. Then report
+**by-name agreement on the final file**: each cue's label against the Zoom
+participant with the most overlap. The tool's cluster-level figure excludes
+multi-bin speakers; on one chapter it reported 76.5% while by-name agreement
+was 97.7%.
+
 **GM checkpoint:** confirm the agreement and speech split before using them to
 name voices. Present missing corroboration or suspicious patterns explicitly.
 An existing acceptance of these exact results need not be requested again.
@@ -218,10 +242,12 @@ changes or explicitly accept the measured unresolved disagreement.
 A `Room (not at table)` label, or any other voice named from the second
 clustering with `--md-label`, must be GM-confirmed before `--md-label` applies
 it. That voice can be a player pyannote merged into someone else's cluster;
-check every profile name against the roster first.
+check every profile name against the roster first (OOTA ch02: `<non-player>`
+was Mike).
 
 **GM checkpoint:** obtain the cluster-to-player mapping or exact audit rulings
-before writing real names. Ask in Codex chat; use an available clarification
+before writing real names. This is the precision decision the skill exists to
+serve; nothing further along re-checks speaker identity. Ask in Codex chat; use an available clarification
 tool where appropriate. Do not reference Claude question tools, Artifacts,
 callbacks, or Claude task APIs. If the user requests batch review, read
 `${CODEX_HOME:-$HOME/.codex}/skills/_shared/review-artifact/CONTRACT.md` and use the
@@ -231,7 +257,10 @@ unresolved.
 
 ## 5. Write and verify the approved result
 
-Save the approved mapping in a JSON file. Re-run the join on the original
+Save the approved mapping to `$RUN/approved_names.json` (plus any approved
+`--md-label` map to `$RUN/approved_md_labels.json` and any per-cue rulings to
+`$RUN/approved_cue_labels.json`) and record each file's SHA-256. Confirm the
+inputs still match the hashes reviewed at the checkpoints, then re-run the join on the original
 speakerless text, adding `--names "$RUN/approved_names.json"` (and any approved
 `--md-label` JSON file, which requires real spans and a `--md-label-coverage`
 of 0.5–1.0, and any per-cue rulings as a `--cue-labels` JSON file, which clears
@@ -241,9 +270,22 @@ speech. For a named audit, preserve labels until the exact changes are
 approved; prepare a separate unlabelled comparison copy if needed, stripping
 only recognized metadata.
 
-Include `--note "Labels identify human players, not characters."` and a note
-identifying the GM-approved mapping. For a single-source run, add
+```bash
+python3 "$SKILL_DIR/diarize_label.py" \
+  --turns "$RUN/turns.json" --vtt "$BEST_VTT" --md "$RUN/descript_turns.json" \
+  --names "$RUN/approved_names.json" \
+  [--md-label "$RUN/approved_md_labels.json" --md-label-coverage 0.5] \
+  [--cue-labels "$RUN/approved_cue_labels.json"] \
+  [--limit-seconds <recording seconds>] \
+  --note "Labels identify human players, not characters." \
+  --note "Mapping approved by the GM: <date>, $RUN/approved_names.json sha256 <hash>." \
+  --output "$SESSION_DIR/<stem>.speakers.vtt"
+```
+
+For a single-source run, drop `--md`/`--md-label` and add
 `--note "GM accepted: single acoustic source, no independent cross-validation."`
+Where a player's real name collides with their PC's, label with the nickname
+and add a `--note` saying why.
 
 Use **short player names** for physical speakers, never PC names inferred from
 ownership. Record known player/PC relationships separately. A GM-confirmed
@@ -256,7 +298,7 @@ unresolved `UNKNOWN` labels, and disagreement markers. Report every omission
 caused by a selected time limit. Check that no original file changed. The
 reference has a verification script.
 
-Save a run record beside the new output with source paths/hashes, model and
+Save a run record, `<stem>.speakers.run.json`, beside the new output with source paths/hashes, model and
 speaker count, provenance findings, independent-source status, join method,
 agreement denominator, GM decisions with the hash of the approved decisions,
 and unresolved cues. Report the resulting file and uncertainty. Downstream

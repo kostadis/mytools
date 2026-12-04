@@ -1,142 +1,116 @@
 ---
 name: batch-chapters
 description: Run one or more campaign chapters through a requested range of the post-recording pipeline — transcript front end, Stage 0 consistency, enhancement, Stage 1 consistency, remove-recap — with inventory first, one general-purpose agent and one review page per chapter per stage, all-or-nothing apply, and a run ledger that keeps every chapter × stage accounted for. The stage skills still own their methods. Use when the user says "batch these chapters", "run BATCH.md", "run chapters X–Y through <stage>", or "take the new chapter through every phase up to <stage>". Invoke as /batch-chapters [through-stage] [session-dir ...].
-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, AskUserQuestion, Artifact, Skill
+tools: Read, Write, Edit, Bash, Glob, Grep, Agent, AskUserQuestion, Skill
 ---
 
 # Batch chapters
 
 For Zoom meeting summaries with no usable recording or transcript, use the **Zoom notes and GM memory** route in `chapter-summarise`. This applies even when the user asks for an enhanced summary. Record this source cohort in the batch ledger.
 
-Resolve the actual summary writer before generation. Use Astra (gpt-6.2-astra) on Codex or Opus on Claude. Never use Haiku to draft, rewrite, expand, or delegate a session summary, including via a CLI default, batch worker, or fallback. If the selected large model is unavailable, report the blocker before changing models or providers.
+Resolve the actual summary writer before generation. Use Opus on Claude (Astra, gpt-6.2-astra, is the Codex equivalent). Never use Haiku to draft, rewrite, expand, or delegate a session summary, including via a CLI default, batch worker, or fallback. If the selected large model is unavailable, report the blocker before changing models or providers.
 
-This skill owns the **whole requested run**: inventory, stage order, review
-gates, carry-forward between stages, and a final completeness audit. It works
-for one chapter or several. It does not own any stage's method: read each
-stage skill's `SKILL.md` before running that stage, and let it decide how the
-stage is done and checked.
+This skill owns the *whole requested run*: inventory, stage order, review gates, carry-forward, and a final completeness audit. It works for one chapter or several. Read `~/.claude/skills/_shared/batch-chapters/BATCH.md` for the batch mechanics (it is shared with Codex; read `<skills>` there as `~/.claude/skills`) and `~/.claude/skills/_shared/review-artifact/CONTRACT.md` for review pages. Also read the campaign's `CLAUDE.md`: canon chain, glossary-inversion rule, one campaign per commit. The authoritative stage order is `~/src/CampaignGenerator/docs/design/SkillPipelineOrder.md`. Read each stage's `SKILL.md` before running it; that skill owns its method and output checks. Do not substitute this wrapper for a stage skill.
 
-Read these before the first stage:
+## Define the run
 
-- `~/.claude/skills/_shared/batch-chapters/BATCH.md` — the mechanics: inventory
-  and cohorts, the per-stage loop, agent briefs, the findings schema, read-back
-  without rubber-stamping, cross-chapter checks, tool gaps and environment
-  traps. This skill does not restate it.
-- `~/.claude/skills/_shared/review-artifact/CONTRACT.md` — the review page.
-- `~/src/CampaignGenerator/docs/design/SkillPipelineOrder.md` — the single
-  authoritative stage order.
-- The campaign's `CLAUDE.md` — canon chain, glossary-inversion rule, the
-  dozen-rulings artifact threshold, one campaign per commit.
+1. Start from a fresh view of `origin/main`, inspect unmerged chapter work, and inventory each chapter's source media, transcript provenance and coverage, speaker labels, Stage 0 source, and existing outputs. Follow BATCH.md's media and cohort checks. Do not infer completion solely from a filename.
+2. Resolve the user's endpoint against the pipeline order. “Through X” includes every required preceding stage from the earliest missing one through X, in order. For an already completed stage, inspect its review decisions, applied edits, manifest, and verification before marking it complete. Treat optional stages as specified by the pipeline and the user's scope; record why an optional stage was run or skipped.
+3. Make a durable run ledger, with one row per chapter and stage. Record `NOT STARTED`, `RUNNING`, `AWAITING GM`, `COMPLETE`, `BLOCKED`, or `NOT APPLICABLE`, the input and output paths, the review decision file, verification result, and any carry-forward item. Update it after every stage. A `BLOCKED` chapter is explicit; it is never silently omitted from the batch.
+4. Show material input gaps as a table, one row per chapter, then ask with `AskUserQuestion` only for decisions the existing session does not already authorize: stages per chapter, model, each blocked chapter, single-source acceptance, replacing older `session-summary.md` files (name the `scene_extractions*/` and `narration/` dirs that go stale), and the prep set. An unanswered or timed-out question is not a decision: re-ask. Preserve the selected model and prep set across every model-bearing consistency stage.
 
-Plumbing: `~/.claude/skills/_shared/batch-chapters/batch.py`
-(`validate | read | apply | manifest`). Archived agent briefs:
-`~/.claude/skills/_shared/batch-chapters/briefs/{stage0,enhance,stage1,recap}.md`.
+## Review routing and batch continuity
 
-## 1. Define the run
+Use Tailscale (`/tailscale-publish`, with `~/.claude/skills/_shared/review-artifact/serve_review.py` for decision pages) for any set of more than three questions or approvals; do not publish claude.ai Artifacts for batch review; handle sets of
+three or fewer in the current chat, one `AskUserQuestion` per card with the exact before and after text. Count the complete pending set before handoff,
+including follow-ups and setup questions. Do not split a larger set into small chat
+groups to avoid the threshold. Serve decision pages with the shared review kit and read
+saved rulings before applying edits. Reuse explicit review routing and run choices
+already established in this conversation; ask only for missing or changed choices. An
+explicit user routing choice overrides this default.
 
-1. **Inventory from a fresh branch off `origin/main`**, plus
-   `git log --all --oneline -- <chapter dir>` for unmerged work. Media
-   (`.m4a`, `.mp3`) are untracked: look for them in the main checkout by
-   absolute path. Record per chapter: recording, each transcript's tool and
-   coverage, speaker labels against the roster, Stage 0 source filename, and
-   which stage outputs already exist (BATCH.md, "Before the first stage").
-   Never infer that a stage ran from a filename alone.
-2. **Resolve the endpoint against the pipeline order.** "Through X" means every
-   required stage from the earliest one *any* chapter is missing, through X, in
-   order — never just X. For a stage already done, check its decisions,
-   applied edits, manifest and verification before counting it complete.
-   Optional stages (`[ ]` in the order) run only when the user's scope says so;
-   record why each was run or skipped.
-3. **Split into cohorts by path.** A chapter that needs a different attribution
-   route or lacks an input goes under `"blocked"` in `batch.json` with a
-   reason. It is never forced through a path it does not fit, and never
-   silently dropped.
-4. **Show the gaps, then ask once.** A table, one row per chapter: what it has,
-   what it lacks, what each gap costs. Then one `AskUserQuestion` set for every
-   run-wide decision: stages per chapter, model, each blocked chapter, each
-   chapter's single-source acceptance, replacing older `session-summary.md`
-   files (name the `scene_extractions*/` and `narration/` dirs that go stale),
-   and the prep set (with commit dates beside each file). An unanswered or
-   timed-out question is not a decision: re-ask.
-5. **Write the run ledger** at `$S/batch_<name>/LEDGER.md` (`$S` = the session
-   scratchpad), and `batch.json` beside it. One row per chapter × stage:
+For large review queues, cap each page at 100 decision items and provide numbered pages
+with previous/next navigation and per-page saved progress. Keep Clef batches first when
+requested. Give each page its own review ID and validated decision file; aggregate
+coverage across pages without duplicating or dropping items. The page cap does not
+change the Tailscale routing threshold for the complete pending set. Small queues may
+keep separate Clef groups and individual cards on one page. Read
+`~/.claude/skills/_shared/review-artifact/SERVING.md` for durable hosting, saved-state restoration
+and mobile checks; current-phase navigation must not count completed history pages.
 
-   | chapter | stage | status | inputs | outputs | decisions file | verification | carry-forward |
-   |---|---|---|---|---|---|---|---|
+Keep a multi-chapter request in one run ledger and current conversation unless the user requests a separate conversation. Different transcript-provenance cohorts may need separate front-end queues or batch configs within that run; reunite them at the common stage boundary without skipping their prerequisites. Do not interpret “one batch” as permission to bypass attribution or review gates.
 
-   Status is one of `NOT STARTED`, `RUNNING`, `AWAITING GM`, `COMPLETE`,
-   `BLOCKED` (with the missing input or ruling), `NOT APPLICABLE` (with
-   reason). Update it after every stage. Keep the cycle's standing rulings in
-   `$S/batch_<name>/RULINGS.md` and append each one the moment the GM makes it.
+Record the selected generation backend, model and reasoning effort separately from where the conversation runs. “Use this conversation” does not change the model or backend. If a request to hand work to another conversation or provider is ambiguous, resolve the destination before transferring anything; continue independent inventory work meanwhile.
 
-## 2. Run each stage through the endpoint
+## Execute every stage through the endpoint
 
-Follow BATCH.md's loop. In short:
+For each chapter, use the pipeline order. Transcript front-end stages use their own
+attribution and spell-pass apply procedures. Document-editing stages use BATCH.md's full
+review loop: deterministic run, adjudication, validation, review handoff, saved decision
+read-back, re-asks, dry-run, apply, manifest, verification, and stage commit when the
+repository workflow calls for it. A later stage cannot consume output that is still
+awaiting GM review. Treat content application and post-apply verification as separate
+checkpoints: if a manifest or report fails after edits land, verify the recorded output
+hashes and resume the unfinished checks rather than applying again.
 
-- **Deterministic run:** the stage's CLI, one process per chapter, with the
-  model the GM chose passed explicitly. Prefix CampaignGenerator CLIs with the
-  backend the campaign requires (Phandalin: `CG_BACKEND=claude-code`).
-- **Agent per chapter:** `subagent_type: "general-purpose"`, never `fork`, with
-  `model` passed explicitly. Spawn each chapter's agent as soon as its
-  deterministic run exits. The brief is a copied archive brief plus the
-  chapter-specific facts and the path to `RULINGS.md`. Agents write only
-  findings, items and the page builder: no publishing, no campaign edits.
-- **Validate:** `batch.py validate --config batch.json --stage <s>`.
-- **Below about a dozen cards across all chapters**, rule in chat, one question
-  per card with exact before and after text. Otherwise **publish** one Artifact
-  per chapter, record each URL under `urls.<stage>`, hand over the links, and
-  **stop** until the GM says "done". Watches run out at 10 per session, so plan
-  on "done" from the start.
-- **Read back** every page (`Artifact read`, `path: index.html`, record the
-  saved path under `artifacts.<stage>`), then `batch.py read`. Unsaved pages,
-  unmarked cards, Discuss notes, approvals with no replacement text, and
-  approvals whose own evidence argued against them all go back to chat, with
-  ±4 cues of context and speaker labels. A Discuss with no note comes back
-  with your best guess from that context as the first option, for the GM
-  to confirm. Record answers, in the GM's own words, in `chat_rulings.json`.
-- **Apply:** `batch.py apply ... --dry-run`, then for real. It writes nothing
-  in any chapter until every card resolves and every count matches.
-- **Manifest** (`batch.py manifest`), the stage's own verification (quote
-  checks and so on), then **one commit per stage, one campaign per commit**.
-  Check `git diff --cached` for audio files after any broad `git add`.
+Keep saved GM decisions separate from agent dispositions. An earlier agent’s `false_positive`, ignore, or benign assessment is a hypothesis to recheck against the primary evidence, not a GM ruling. Disclose an earlier dismissal when correcting its interpretation; reserve a prior-ruling conflict for an actual saved GM choice. If a correction needs an upstream carry-back, prepare the exact file, before/after text and counts before handoff, and make the approval scope explicit for every file.
 
-Transcript front-end stages (`/speaker-attribution`, `/vtt-spell-pass`) use
-steps 0–7 only (`batch.py read --review-dir ... --plain-names`); their apply
-belongs to their own skill. Diarization is a queue, not a fan-out: start it
-first and publish each chapter's page as its job finishes.
+For review cards about uncertain recorded words, include a short inline original-audio player when the matching recording is available. Reuse the preferred audio-evidence layout (`~/.claude/skills/_shared/review-artifact/AUDIO.md`), keeping the exact edit, transcript/ASR readings, and keep-verbatim option beside it.
 
-### Gates before advancing a chapter to the next stage
+For transcript questions, follow the complete-utterance and merged-preview pass (`~/.claude/skills/vtt-spell-pass/SKILL.md`, Phase 2.7). A correct isolated word pair must not hide other garbled words in the same passage; carry prior approvals forward and expose only genuinely unresolved new repairs.
 
-- Its inputs came from the intended recording and the previous *reviewed*
-  artifact. A later stage never consumes output still `AWAITING GM`.
-- Every card has a saved page ruling or a recorded chat ruling.
-- Approved edits landed in the named files with exact counts. Tape corrections
-  went through `transcript_corrections.yaml` and `sd_corrections apply/check`.
-  Edits to the Stage 0 source were made only where the ruling covered that file.
-- Every edit landed in its **origin** file, and the files generated from it
-  were regenerated with their own tools, never hand-edited. See BATCH.md,
-  "Edits go to the origin file, never a replica", and the campaign
-  `CLAUDE.md`.
-- The stage manifest records sources, rulings, false positives, open items and
-  verification.
-- The next stage's output is searched for wording an earlier ruling removed. A
-  re-introduction becomes a card that quotes the earlier ruling.
+Before moving forward, check the stage's own completion evidence:
 
-For a run ending at remove-recap, the ledger must account for speaker
-attribution (or its alternative), the spell pass, Stage 0, enhancement,
-Stage 1 and remove-recap, for every chapter.
+- Inputs came from the intended recording and prior reviewed artifact; the transcript and prep choices are recorded.
+- Every review card has a saved ruling or a recorded chat ruling. Unmarked, unsaved, and
+  Discuss items remain open until resolved. Preserve the original export when a later
+  chat answer resolves it; record the exact question/option mapping, the GM's reply and
+  its scoped interpretation separately. A factual concern such as “is this the only
+  summary?” needs a primary-source coverage check before re-asking the pending edit.
+- Approved edits landed in the named target files with exact counts. Tape corrections were regenerated and checked through the owning transcript skill. Earlier-stage carry-backs were applied only when the ruling covers those files.
+- The stage manifest records the sources, rulings, false positives, open items, and verification. Run the stage's quote and inline-quote checks where required; an automated flag needs manual VTT adjudication.
+- Search the next generated artifact for ruled wording that may have been reintroduced. Resolve conflicts against the earlier ruling before advancing.
 
-### Pausing
+For a run ending at recap removal, the ledger must explicitly account for speaker attribution or its applicable alternative, VTT spell pass, Stage 0 consistency, enhancement, Stage 1 consistency, and recap removal. At Stage 1, record that the reviewed Stage 0 draft was supplied as context, and record both blockquote and inline quote results. If an old run omitted either check, complete that check before counting Stage 1 as done. These are evidence gates, not extra stages.
 
-At a review gate or a context boundary, leave the ledger with the exact next
-action and the open card ids. On resume, re-read the ledger and re-validate
-the current files. Never skip a pending gate, and never re-apply an edit that
-already landed.
+If work pauses at a review gate or context boundary, leave the ledger with the exact next action and unresolved IDs. Resume from that ledger and revalidate current files; do not skip a pending gate or repeat an already applied edit.
 
-## 3. Close the run
+## Claude Code specifics
 
-Audit the ledger: every in-scope row is `COMPLETE`, `NOT APPLICABLE` with a
-reason, or `BLOCKED` with what is missing. Report the chapters completed, the
-stages not run, open items, the commits, and the next pipeline stage per
-chapter. Do not call the requested flow complete while any in-scope row is
-unresolved.
+- **Plumbing:** `~/.claude/skills/_shared/batch-chapters/batch.py`
+  (`validate | read | apply | apply-edits | manifest`). Archived briefs:
+  `~/.claude/skills/_shared/batch-chapters/briefs/{stage0,enhance,stage1,recap}.md`;
+  substitute `<skills>` with `~/.claude/skills` when you copy one.
+- **Run ledger** at `$S/batch_<name>/LEDGER.md` (`$S` = the session
+  scratchpad) with `batch.json` beside it, and the cycle's standing rulings in
+  `$S/batch_<name>/RULINGS.md`, appended the moment the GM makes each one.
+- **Agent per chapter:** `Agent` with `subagent_type: "general-purpose"`, never
+  `fork`, and `model` passed explicitly. Spawn each chapter's agent as soon as
+  its deterministic run exits. Agents write only findings, items and the page
+  builder: no review handoff, no campaign edits.
+- **CampaignGenerator CLIs** take the backend the campaign requires
+  (Phandalin: `CG_BACKEND=claude-code`) and the model the GM chose, passed
+  explicitly.
+- **Read-back:** `batch.py read` validates each saved `decisions_<stage>.json`
+  against the items that built its page. Re-asks carry ±4 cues of context and
+  speaker labels; a Discuss with no note comes back with your best guess as
+  the first option (BATCH.md). Record answers, in the GM's own words, in
+  `chat_rulings.json`.
+- **Commits:** one per stage, one campaign per commit; check
+  `git diff --cached` for audio files after any broad `git add`.
+- **Origin files only:** every edit lands in its origin file and replicas are
+  regenerated with their own tools (BATCH.md, "Edits go to the origin file,
+  never a replica"). `batch.py apply-edits` enforces this for bulk carry-forward
+  fixes.
+
+## Close the run
+
+Audit the ledger against every stage from the earliest needed stage through the requested endpoint. Mark each `COMPLETE`, `NOT APPLICABLE` with reason, or `BLOCKED` with the missing input or ruling. Verify the final artifact and report the chapters completed, stages not run, open items, and the next pipeline stage. Do not describe the full requested flow as complete while any in-scope ledger row is unresolved.
+
+When the user also requests publication or issue close-out, verify the
+merged/default-branch state and each issue's actual completion gate. Use the
+repository's publisher for derived summary copies and keep that verification separate
+from source-pipeline completion. Close only covered children, including earlier merged
+work when verified, and update the parent's remaining inventory. A completed local file
+or source-recovery PR alone is insufficient; push, PR and merge still follow the user's
+authorized scope.

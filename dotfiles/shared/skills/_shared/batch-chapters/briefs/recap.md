@@ -9,7 +9,7 @@ Placeholders:
 - `<TMP>`: the job's tmp directory
 - `<PRIOR>`: a previous remove_recap_manifest.md from this campaign, used as the format model (optional)
 
-Read `~/.codex/skills/remove-recap/SKILL.md` first. This run happens **before** scene_extract, so detection is done by hand.
+Read `<skills>/remove-recap/SKILL.md` first. This run happens **before** scene_extract, so detection is done by hand.
 
 ## Inputs
 
@@ -48,7 +48,7 @@ or a first scene titled "Recap and …" that mixes recap with live play.
 Run:
 
 ```
-python ~/.codex/skills/remove-recap/recap_unique.py --recap <scratch copy of the recap scene section> --against summaries/<PREV>
+python <skills>/remove-recap/recap_unique.py --recap <scratch copy of the recap scene section> --against summaries/<PREV>
 ```
 
 Then read the recap span on the tape and look for three kinds of content:
@@ -84,6 +84,7 @@ Make one card per decision:
 
 Rules for every card:
 - Offer "leave it / keep verbatim" as the reject option.
+- Put the exact cut or rescue wording in `edit` (shown first, in bold), and your pick in `guess`/`guessWhy` on every card you are not sure of (review-artifact CONTRACT, "Card standard").
 - Put any semantic cut→rescue dependency in `requires` (or an explicit equivalent), and
   test independent edit subsets. Count checks do not resolve a rejected rescue
   destination.

@@ -20,7 +20,7 @@ Placeholders:
   A finding that reverses a Stage 0 ruling is a CONFLICT card. It quotes the ruling and says that approving the old reading means editing the Stage 0 source too. Never present it as a fresh question.
 - **Quote leads:**
   - `quote_report_stage1.md` (from `sd_verify_quotes`)
-  - the inline sweep: `python3 ~/.codex/skills/staged-consistency/verify_quotes.py --doc <CH>/session-summary.md --vtt <CH>/<TAPE>`
+  - the inline sweep: `python3 <skills>/staged-consistency/verify_quotes.py --doc <CH>/session-summary.md --vtt <CH>/<TAPE>`
 
   Each flag is a lead to check on the tape. Cue splits, ellipsis joins and stutter smoothing are benign.
 - **Continuity:** use `<PREV>` and `<NEXT>`: their `session-summary.md` where present, else their Stage 0 source. Check the hand-offs:
@@ -55,7 +55,7 @@ Placeholders:
 - **benign:** checked and fine. Give a one-line reason that cites the tape.
 - **note:** worth knowing, no edit.
 
-Every card has four fields: `t` (the decision), `y` (what approving writes, and where), `n` (what rejecting keeps; always keep-verbatim), `ev` (verbatim tape cues with timestamps, HTML-escaped).
+Every card has four fields: `t` (the decision), `y` (what approving writes, and where), `n` (what rejecting keeps; always keep-verbatim), `ev` (verbatim tape cues with timestamps, HTML-escaped). Add `edit` (the exact before → after, shown first in bold; or end `y` with `<b>Exact edits:</b>`) and `guess`/`guessWhy` (your pick and why) on every card you are not confident about; see `<skills>/_shared/review-artifact/CONTRACT.md`, "Card standard".
 
 ## Build
 
