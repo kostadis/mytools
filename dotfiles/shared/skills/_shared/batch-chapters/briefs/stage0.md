@@ -32,7 +32,7 @@ Placeholders:
 - **Run the inline quote sweep** before judging quotes:
 
   ```
-  python3 ~/.claude/skills/staged-consistency/verify_quotes.py --doc summaries/<CH>/<STAGE0> --vtt summaries/<CH>/<TAPE>
+  python3 <skills>/staged-consistency/verify_quotes.py --doc summaries/<CH>/<STAGE0> --vtt summaries/<CH>/<TAPE>
   ```
 
   Card any real miss it finds that the report did not.
@@ -51,7 +51,7 @@ Placeholders:
 
 ## Names
 
-- Resolve every name through the canon chain in the campaign CLAUDE.md, and never invent a spelling.
+- Resolve every name through the canon chain in the campaign instruction files, and never invent a spelling.
 - A settled glossary or registry spelling fix is an `auto`. List it in the footer.
 - A conflict between canon sources is a card that shows every source. You do not rule on it.
 
@@ -71,7 +71,7 @@ Every card has four fields:
 - **n:** what rejecting keeps. Always offer a keep-verbatim option.
 - **ev:** verbatim cues with timestamps, HTML-escaped.
 - **edit:** the exact before → after text, shown first on the card in bold. (Or end `y` with `<b>Exact edits:</b>` and the bullets; the builder lifts them.)
-- **guess / guessWhy:** the verdict you would pick and one sentence of why. Required on every card you are not confident about; never leave a card as a bare question. See `_shared/review-artifact/CONTRACT.md`, "Card standard".
+- **guess / guessWhy:** the verdict you would pick and one sentence of why. Required on every card you are not confident about; never leave a card as a bare question. See `<skills>/_shared/review-artifact/CONTRACT.md`, "Card standard".
 
 ## Build
 
@@ -81,13 +81,13 @@ Write a builder at `<TMP>/<CH>_s0_write.py`. It writes:
 - `staged_review/review_items_stage0.json`, with:
   - title "Chapter <N> Stage 0"
   - eyebrow "<campaign> · ch<N> · stage 0 — <STAGE0>"
-  - reviewId "stage0:<CH>"
+  - reviewId "stage0:<CH>" (an id is 1-128 chars of [A-Za-z0-9_.:@-]; `batch.py validate` rewrites a chapter name with spaces or slashes to a valid one)
   - a footer listing every auto and every false positive, plus the prior rulings you relied on
 
-Then run `batch.py validate`, or check the counts and build `review_stage0.html` with `build_review.py`.
+Then run `batch.py validate`, or check the counts and build `review_stage0.html` with `build_review.py --save local`.
 
 - No literal `\n` in card text.
-- Do NOT publish. Do NOT edit any campaign file.
+- Do NOT hand off the review page. Do NOT edit any campaign file.
 
 ## Return
 

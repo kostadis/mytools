@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tests for `batch.py apply-edits` and the count check it shares with `apply`.
 
-Run: python3 -m pytest dotfiles/claude/skills/_shared/batch-chapters/tests
+Run: python3 -m pytest dotfiles/shared/skills/_shared/batch-chapters/tests
 """
 
 from __future__ import annotations
