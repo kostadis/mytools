@@ -89,6 +89,14 @@ evidence. Check new claims for entailment as well as for valid citations.
 Remove stale current-state statements when new evidence supersedes them. Keep
 unresolved findings as findings.
 
+After the last draft repair, rerun native verification and composition for
+the selected members. For a configured destination, run
+`summary_native delta npc preflight --plan ID --member SUBJECT` (repeat
+`--member` per dossier) before opening review. Resolve mismatched numbered
+sources, drafts or compositions first. Use the native review handoff to bind
+the exact publishable text and target to each decision. When a bound input
+changes, reopen only the affected decisions.
+
 Prepare a concrete delta review: prose diffs for existing dossiers, full prose
 for new ones, the supporting evidence and the exact draft hashes. Explain the
 unchanged baseline advisories without turning them into a new editing pass.

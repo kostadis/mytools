@@ -12,6 +12,23 @@ Read for `--mode incremental` (alias `chapter-delta`) or a natural-language requ
 
 Reusing the four baseline documents is expected. Reading all old summaries, rerunning their extraction, redrafting their history or substituting a sparse new-chapter corpus for complete campaign history is outside this mode.
 
+For requested managed coverage, pass `--managed-through CHAPTER`,
+`--target-ref REF`, and the repeatable `--checked-range DIR` to
+`summary_native delta plan` alongside the explicit new sources. Use an
+up-to-date Git ref for the intended destination and run
+`summary_native delta grounding preflight --plan ID --json` before drafting.
+Keep the report with the ledger. If it identifies missing or mismatched
+numbered blobs, missing source custody, or missing checked notes, resolve the
+listed inputs before presenting a review. An editable-live correction requires
+its own explicit decision.
+
+When a managed rebuild uses a different extraction provider or model, pass
+`summary_native extract --carry-from chNNN-NNN` for each eligible prior range.
+This rechecks exact inputs locally and records the original producers. Only
+missing or incompatible chunks require a new model call. For the delta itself,
+the declared checked ranges supply a local rebuild of timeline and references.
+Review those outputs with the prose for the same managed generation.
+
 ## Prepare minimal edits
 
 Use explicit authorized generation backend/model/effort and preserve its run identity. Send only bound baseline text, selected chapters, and relevant authorized rulings. When an unavailable model spelling must be resolved, ask before substituting it. A local bounded bridge may use CampaignGenerator's text-only model adapter if no native delta generator exists; label its artifacts as bridge proposals, not native synthesis records.
@@ -34,7 +51,7 @@ Before the final handoff, follow [review through application](review-and-apply.m
 
 ## Apply only through an honest publication path
 
-For managed campaigns, prefer a native delta publication that preserves previous generation lineage, carries unchanged members and binds the reviewed delta. Keep native authority, review, claims, stale-input and idempotency gates. Do not fabricate full-corpus manifests/run receipts, copy files over managed aliases, alter immutable published members or bypass gates just to make delta drafts publishable.
+For managed campaigns, prefer a native delta publication that preserves previous generation lineage and binds the reviewed delta. When the plan declares managed coverage, timeline and references publish with the reviewed prose. Keep native authority, review, claims, stale-input and idempotency gates. Do not fabricate full-corpus manifests/run receipts, copy files over managed aliases, alter immutable published members or bypass gates just to make delta drafts publishable.
 
 If native delta publication is unavailable, assess the two local cases below before presenting the final review. Do not fall back to a full refresh or describe a local correction as native promotion. If neither local case is permitted, retain the drafts and explain the exact missing capability and unapplied scope before review. File a feature request only when asked.
 
@@ -54,3 +71,9 @@ Report selected chapters, baseline coverage, documents/sections changed, preserv
 Example bridge artifacts from the first grounding-delta run live at `/home/kostadis/obelisk/obelisk/notes/grounding_delta/ch013/`. The run completed: four exact draft approvals and a separately recorded legacy-application authorization (that historical run used two handoffs, not a required review sequence), four live files equal to approved origin drafts, and zero older summary bodies read. `manifest.json`, `review_mapping.json`, `decisions.json`, `application_plan.json`, `application_manifest.json`, final consistency records and baseline/draft snapshots retain that lineage. These are campaign-specific examples, not generic commands to rerun blindly. See CampaignGenerator issue #588 for the missing native incremental publication feature.
 
 When preparing a requested commit/PR, use an explicit allowlist for this update's four live documents, origin drafts, baselines, saved review/mappings, final validation/consistency records and application receipt. Retain useful provenance without committing runtime capability URLs, lock files, bulk model prompts/responses, discarded candidates or a private unsubmitted issue draft. Keep independent NPC work separate unless the user includes it in the requested scope.
+
+When the update used a paginated review bundle, preserve the frozen evidence
+and saved export in the commit too. Capture the live readback and run the
+`review-pages` Git replay gate under **Verify evidence before merging** on the staged candidate tree with `--expected` before merging. Verify the
+actual merged tree with the same snapshot. Native sign-offs and application
+receipts still belong in the publication record.
