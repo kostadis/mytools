@@ -18,7 +18,8 @@ This skill owns **one stage**: the recorded case, turning a reviewed VTT and
 gm-assist into `session-summary.md`. Running the whole pipeline (enhancement,
 scene extraction, narration, assembly) is a separate job, and so is building a
 summary from chapter *prose* when there is no recording at all — a different
-input and a different schema discipline.
+input and a different schema discipline. For the whole pipeline end to end, or
+for several chapters at once, use `batch-chapters` (see *Verify and hand off*).
 
 Generate the artifact through CampaignGenerator's installed `enhance_summary`
 command, using its bundled prompts. Do not hand-write a replacement summary
@@ -109,8 +110,17 @@ results and never claim success merely because a file exists.
 
 Confirm successful exit and a nonempty, plausibly complete summary containing
 `## Summary` and `## Scenes`. Compare its scene structure with the reviewed
-GM-assist for obvious omissions or truncation. Retain the generated log in the
-session's `logs/` directory; do not claim this inspection is Stage 1 consistency.
+GM-assist for obvious omissions or truncation. A count of `####` scene headings
+in both files is a quick first check.
+
+**The enhancement can re-introduce what Stage 0 removed.** It renders from the
+reviewed gm-assist *and* the tape, and the tape still holds the words a Stage 0
+ruling struck. In one batch, three chapters got back a struck phrase, a quote
+word the GM had cut, and a "feat" the GM had ruled to be a spell. Say so at
+hand-off: the next review (enhancement review or Stage 1) must check every
+approved Stage 0 card's subject in the new summary. Retain the generated log in
+the session's `logs/` directory; do not claim this inspection is Stage 1
+consistency.
 
 Run the installed local quote verifier against the exact generation VTT:
 
@@ -146,19 +156,25 @@ python3 "${CODEX_HOME:-$HOME/.codex}/skills/staged-consistency/verify_quotes.py"
   --doc <session>/session-summary.md --vtt <session>/<cleaned-transcript>.vtt
 ```
 
-On ch02 it surfaced a reworded quote and a quote spliced across the GM's asides
-without an ellipsis, neither of which the blockquote verifier could see.
+On ch02 it surfaced the two defects the blockquote verifier could not see: a
+reworded quote (*"deal with"* for *"if he wants to be dealt with, he can be
+dealt with"*) and a quote spliced across the GM's asides without an ellipsis.
 
 Labelled blockquotes (`> **Zalthir:** “…”`) used to read as "No quotes found"
 too. Until CampaignGenerator `d4e8047` (2026-09-25) the verifier required the
 quote mark straight after `>`, so OOTA ch03's 26 labelled lines were skipped; it
-now accepts the label and uses it as the speaker hint. If an older install says
+now accepts the label and uses it as the speaker hint (26 checked: 24 verified,
+1 near, 1 unverified). If an older install says
 "No quotes found" while `grep -c '^> '` is nonzero, update CampaignGenerator or
 run the inline sweep. When the `'^> '` count and the checked count disagree,
 find out why before reporting either.
 
 End with the output link, generation result, quote-check result and any
-unresolved findings. Stage 1 consistency is the next review step when requested.
-Do not automatically apply consistency edits, remove recap, extract scenes,
-or generate narration. No extra HTML review queue or manifest is needed for
-ordinary enhancement alone.
+unresolved findings. Stage 1 consistency (`staged-consistency` Stage 1, which
+runs `consistency-check` on `session-summary.md`) is the next review step when
+requested. Do not automatically apply consistency edits, remove recap, extract
+scenes, or generate narration. Ordinary enhancement needs no review artifact and
+no manifest of its own. When the user asks for a batch review of the
+enhancement across several chapters, or a whole-pipeline run, use
+`batch-chapters` (mechanics in
+`${CODEX_HOME:-$HOME/.codex}/skills/batch-chapters/BATCH.md`).

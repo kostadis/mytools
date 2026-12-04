@@ -87,19 +87,58 @@ Two consequences to keep in mind from Phase 0 onward:
 - **`apply_replacements.py --output` is required and has no default**, and it
   refuses to write a file an existing record claims. There is no `--in-place`.
 
+## The goal is accuracy, not faithfulness to the slip
+
+**Correct a name to its canonical spelling even when the speaker fumbled it**:
+a false start, a stumble, a half-remembered name, or the GM's own slip of the
+tongue. The exception is a speaker who is **deliberately vague** or wrong in
+character: a PC who can't remember a name, an NPC lying, a joke mangling.
+Those stay as spoken.
+
+The reason is what the tape is for. The cleaned VTT is the evidence the rest
+of the pipeline uses to work out *what happened in the game*: who was met,
+which place, which item. A stumble like *"the Element of — the Elemental
+Evil"* or *"Gooding — Gundigoot"* is noise about the recording, not a fact
+about the game. Kept, it gets read later as a second name or a different
+entity. (GM, 2026-10-24: *"if there is a false start, it's better to have the
+correct spelling. Unless the speaker is being deliberately vague … the vtt is
+being used to figure out what happened in the game, and having precise
+wording matters."*)
+
+What this changes in practice:
+
+- **Card guesses** (`guess`/`guessWhy`) lean to Approve on a slip. Never
+  propose "keep as spoken" just because the speaker said it that way.
+  Propose it only with the in-fiction reason the vagueness is deliberate,
+  quoted from the surrounding cues.
+- **A false start is corrected, not deleted.** Fix the spelling of the words
+  that were said. Don't collapse a repeated phrase into one: if approving the
+  substitution would put the same phrase twice in a row, say so on the card.
+  The per-cue `was`/`now` text must stay a recognisable reading of the audio.
+- **Still one ruling per pair.** This principle sets the direction of the
+  default. It doesn't let you apply a correction the GM hasn't ruled on, and
+  it doesn't settle a spelling that isn't in the canon chain.
+
 ## Required inputs
 
 Detect or ask:
 
 1. **VTT path** — from args, or default to the most recent
    `summaries/*/[Gg][Mm][Tt]*.vtt`. List candidates if ambiguous.
-2. **Campaign root** — CWD if it contains `notes/vtt_transcription_corrections.md`,
-   otherwise walk up.
+2. **Campaign root** — use the nearest ancestor of the selected VTT's session
+   directory containing `.mneme/`. Use that root for the glossary and mneme
+   lookup. If there is no such ancestor, stop and report that the session
+   does not belong to a managed campaign. The VTT discovery pattern above
+   selects the raw session input.
 3. **Glossary path** — `<campaign>/notes/vtt_transcription_corrections.md`.
    If missing, abort and tell the user to seed it (this skill assumes a
    glossary already exists in the documented format — see Out of the Abyss
    for the canonical example).
-4. **NPC dossier dir** — `<campaign>/docs/npcs/` if present.
+4. **NPC dossiers** — resolve the campaign's `npcs` kind with the shared
+   `_shared/corpus/corpus_files.py` helper. Phase 1's staging adapter queries it
+   and links only the returned files into scratch for the existing scanners.
+   Stop on refusal and report the reason to the GM. A successful declaration
+   of zero files gives the scanners an empty directory.
 5. **Entity registry — the canonical known-names source.** If
    `<campaign>/docs/entity_registry.yaml` exists, pass it directly via
    `--registry` on **both** scripts (`find_unknowns.py` and
@@ -290,6 +329,22 @@ It reports three things that change the rest of the run:
   speakers cannot support quote attribution at all; if the GM needs speakers
   (they usually do), that file cannot be the deliverable no matter how clean
   its text is. Say so before doing the work, not after.
+
+  `prepare_input.py` counts `Name:` cue labels in WebVTT and plain labelled
+  text as well as `**name:**` in markdown. (It used to count markdown only, and
+  reported `speakers: none detected` on a WebVTT whose 1,008 cue lines *all*
+  carried `Name:` prefixes — acting on that false negative would have meant
+  telling the GM their transcript could not be used.) A `none detected` is
+  still worth one cheap cross-check before you tell the GM anything:
+
+  ```bash
+  grep -oE '^[A-Za-z][A-Za-z ._()-]{1,30}:' <vtt> | sort | uniq -c | sort -rn
+  ```
+
+  A speaker count is also a party roster check. Four labels where the campaign
+  has five players means **someone was absent**, which changes how you read
+  third-person references to their character — see the absent-player failure
+  mode in `/consistency-check`.
 - **people in the room who are not at the table.** A partner, a child, or a
   housemate wandering through gets transcribed like anyone else, and every
   proper noun in their speech becomes a candidate the GM must dismiss by hand
@@ -333,19 +388,22 @@ to turn a human display name into a PC label.
 
 ### Phase 1 — gather candidates (deterministic, no LLM)
 
-Run `find_unknowns.py`, piping into `cluster_unknowns.py`:
+Create `$SCRATCH` for this run, then resolve the dossier files and run
+`find_unknowns.py`, piping into `cluster_unknowns.py`:
 
 ```bash
+NPCS_DIR=$(python3 "$SKILL_DIR/stage_corpus_npcs.py" \
+  --campaign-dir "$CAMPAIGN_ROOT" --scratch "$SCRATCH") || exit $?
 python "$SKILL_DIR/find_unknowns.py" \
   --vtt <vtt> \
   --glossary <campaign>/notes/vtt_transcription_corrections.md \
-  --npcs-dir <campaign>/docs/npcs \
+  --npcs-dir "$NPCS_DIR" \
   --extra-known <campaign>/notes/proper_nouns_adventure.txt \
   --registry <campaign>/docs/entity_registry.yaml \
   --min-count 1 --skip-before "$TRIM_S" \
 | python "$SKILL_DIR/cluster_unknowns.py" \
   --glossary <campaign>/notes/vtt_transcription_corrections.md \
-  --npcs-dir <campaign>/docs/npcs \
+  --npcs-dir "$NPCS_DIR" \
   --extra-known <campaign>/notes/proper_nouns_adventure.txt \
   --registry <campaign>/docs/entity_registry.yaml \
   > "$SCRATCH/clusters.json"
@@ -363,14 +421,14 @@ only then, required-input #5's fallback applies — flatten
 confirmed in required-input #6 (omit the flag if none exist), plus the
 flattened inventory when #5 fell back to it.
 
-**`--npcs-dir`, `--registry` and `--extra-known` are optional, and a path you
-name must exist.** A campaign need not have `docs/npcs/` (`out-of-the-abyss`
-does not): omit `--npcs-dir` from **both** commands when required-input #4
-found no dossier dir. But a path that is passed and does not exist makes
-either script exit 1 (`Error: --npcs-dir path does not exist: …`), because a
-typo there would otherwise drop a whole source of known names without a word.
-Pass the identical set of these flags to both scripts, or the two known sets
-diverge.
+Pass the staged `"$NPCS_DIR"` and the same existing registry/dictionary
+paths to both commands. The adapter runs
+`python3 "$SKILL_DIR/../_shared/corpus/corpus_files.py" npcs --campaign-dir "$CAMPAIGN_ROOT"`
+on each invocation. If mneme refuses, stop. Never substitute an NPC directory
+or a filesystem search. If the corpus declares zero NPC files, pass the empty
+staged directory to both scanners. `--registry` and `--extra-known` are
+optional, but a path you name must exist; pass the identical set of flags to
+both scripts, or the two known sets diverge.
 
 `find_unknowns.py` emits the raw unknown-token list with counts and
 contexts. `cluster_unknowns.py` then:
@@ -404,7 +462,7 @@ already said "not a name, ignore" in a prior run.
 
 **Sanity check before continuing:** `find_unknowns.py`'s
 `known_names_count` should be in the hundreds for a mature campaign. If
-it's <50 the glossary or `docs/npcs/` isn't being read correctly —
+it's <50 the glossary or staged NPC files may not be read correctly —
 investigate before bothering the user with hundreds of false positives.
 If `--registry` was passed, also check `registry_names_count` is nonzero
 (0 with a real registry file usually means the wrong path was passed, or
@@ -422,10 +480,10 @@ python "$SKILL_DIR/apply_replacements.py" \
   --vtt <vtt> --glossary <glossary> --output "$SCRATCH/preview_current.vtt"
 python "$SKILL_DIR/find_unknowns.py" \
   --vtt "$SCRATCH/preview_current.vtt" --glossary <glossary> \
-  --npcs-dir <npcs> --extra-known <dicts> --registry <registry> --min-count 1 \
+  --npcs-dir "$NPCS_DIR" --extra-known <dicts> --registry <registry> --min-count 1 \
   --skip-before "$TRIM_S" \
 | python "$SKILL_DIR/cluster_unknowns.py" \
-  --glossary <glossary> --npcs-dir <npcs> --extra-known <dicts> --registry <registry>
+  --glossary <glossary> --npcs-dir "$NPCS_DIR" --extra-known <dicts> --registry <registry>
 ```
 
 Many survivors are **false residuals**: multi-word capitalised runs whose
@@ -939,6 +997,22 @@ glossary.** This keeps the glossary safe to auto-apply to every future
 transcript. Examples this run: `Embrace → Fembris` (a blanket rule would
 corrupt "corrosive embrace"), `Call and → Kalan`, `Izzy → he's`.
 
+**The gate has a blind spot: REAL-WORLD PROPER NOUNS.** The lowercase grep and
+`lint_glossary.py --corpus`'s `corpus_lower` check both fire only on wrong-forms
+that appear *lowercase* — and a real-world proper noun never does. `Cisco`,
+`Greg`, `Dave`, `Glenn`, `Zuck`, `Chris` are all legitimate capitalised words
+that collide with campaign names, and **no automated check in this skill can
+catch them.** Only grepping the corpus for the bare form will.
+
+`Cisco → A'lai` sat in a blanket row and rewrote a real company across ~8
+sessions: *"6 of the top 10 customers at Cisco are federal government"*, *"I went
+to Cisco, Juniper, VMware, back to Cisco"*. `Ally → A'lai` rewrote the ordinary
+D&D word inside a rules question — *"keep the daggers from hitting my ally"*.
+The linter did warn on `Ally`; it could not warn on `Cisco`, and it never will.
+
+Out-of-character pre-roll is where this bites, because that is where real-world
+speech lives — jobs, tooling, sport. Expect it, and grep there first.
+
 **NEVER promote a cue-scoped GM ruling into a glossary row.** A ruling about
 *a cue* and a rule about *every future transcript* are different objects:
 `Cisco → A'lai` was right for one line ("I don't trust Cisco anymore" is
@@ -959,6 +1033,17 @@ point.** Mishearings map to `Kostadis` and a scrub row maps `Kostadis` to `GM`
 ended at `GM`, `Kostas` at `Kostadis`, and idempotence failed. Re-apply until
 nothing changes, confirm the settled text matches the campaign's convention,
 and record that, not the half-applied text.
+
+**This skill cannot see ordinary-word garbles at all — and that is fine, as long
+as you know it.** `find_unknowns.py` surfaces unknown *capitalised* tokens, so an
+ASR error that produces a correctly-spelled common word is structurally
+invisible here: `"an associated feed"` (feat), `"plus 2 to decks"` (Dex), `"an
+infinite diamond jack"` (damage hack). `sd_verify_quotes` cannot catch them
+either — it scores them **verified**, correctly, because the recap quotes the
+tape faithfully. They surface only in `/consistency-check`, which reads the
+recap for *sense*. So a clean spell pass is not evidence the tape is clean, and
+when a consistency check later reports a garbled quotation, the fix belongs back
+here as per-cue record entries — never as glossary rows, for the reason above.
 
 **Write one-off fixes as record entries, not as edits.** A fix that fails the
 gate becomes a `transcript_corrections.yaml` entry — never a hand edit of any
@@ -1041,6 +1126,45 @@ write a `.cleaned.vtt` that an existing `transcript_corrections.yaml` claims
 deliverable — nothing downstream reads it.
 
 Report the per-pair replacement count back to the user.
+
+### Phase 5.5 — assert the output against canon (deterministic, no LLM)
+
+Requires a CampaignGenerator checkout with `entity_registry/resolve.py`
+(CampaignGenerator#477). Skip if the campaign has no registry.
+
+```bash
+python "$SKILL_DIR/lint_glossary.py" \
+  --glossary <campaign>/notes/vtt_transcription_corrections.md \
+  --campaign-dir <campaign> \
+  --campaign-generator ~/src/CampaignGenerator \
+  --verify-output <the .cleaned.vtt this run produced> \
+  --quiet
+```
+
+Two checks, both ERROR, both assertions rather than review queues — there is no
+card, no cluster, and nothing to decide per candidate. Either the output is
+canon or it is not.
+
+- **`canon_conflict`** reads the glossary rows. A row whose own **canonical**
+  disagrees with `config/party.yaml` / the registry, or which is itself another
+  row's wrong-form, is a standing rewrite rule that manufactures the error in
+  every future transcript.
+- **`output_not_canon`** reads what this run *produced*. Every proper noun in it
+  must already resolve to itself; anything coming back `is_change: true` is a
+  name written in a form the campaign's own canon chain rejects. `not_canon` is
+  ignored — unknown names are this skill's normal input.
+
+**Why the second one exists.** Out-of-the-Abyss accumulated 1,737 occurrences of
+`Grygum` across 39 files, in every session with a cleaned transcript, while
+`**Gyrgum**` was the canonical the whole time and `Grygum` sat in the *wrong*
+column of its own row. No row-level check could see it: the glossary was
+correct. It entered through a card decision and landed in the output. The
+origin is still in `summaries/20260907/vtt_spell_pass_decisions.json` — the card
+`gurrigam__grygum`, marked **discuss** with the note *"This is player Grygum
+confirm spelling"*. The conversation that note asked for never happened.
+
+A discuss note is an instruction to talk, not a pre-approval — and this phase is
+the backstop for when that rule is broken anyway.
 
 ### Phase 6 — re-scan to confirm
 
@@ -1138,6 +1262,35 @@ against `.speakers.vtt`, and expect zero mismatches. Rebuild it whenever either
 input changes, e.g. after a late cue ruling in either skill.
 
 
+## Batch mode — a whole campaign's backlog (`batch/`)
+
+For many chapters at once, the deterministic half is scripted so every agent
+computes the same residual:
+
+- `batch/batch_scan.py --campaign-dir <c> --dir <chapter> --scratch <s>`
+  resolves the declared NPC files through the same staging adapter, runs
+  Phase 0, Phase 1 (apply then re-scan) and the sibling lookups for one chapter,
+  and writes `<batch-dir>/<chapter>/scan.json`.
+- One Codex worker agent per chapter (only when the user has asked for
+  parallel agents; otherwise run the chapters yourself in sequence) fills in
+  judgments per `batch/AGENT_BRIEF.md` and writes `proposals.json` beside it.
+  Give each worker `SKILL_DIR=~/.codex/skills/vtt-spell-pass` so the brief's
+  command resolves.
+- `batch/merge_proposals.py --campaign-dir <c> --wave <n>` merges a wave into one
+  GM question queue, applying the two checks no single agent can make: the
+  corpus-wide lowercase gate (against `<batch-dir>/corpus_all.txt`) and
+  cross-chapter conflicts for the same wrong form.
+- `batch/stage_c.py --campaign-dir <c> --scratch <s> --dry-run` applies the
+  glossary to every manifest target in scratch, before anything is written,
+  and reports chained rules, doubling artefacts the apply introduced, and any
+  file a second apply still changes (not idempotent). Exit 1 means it found
+  one of those. `--apply` is not implemented yet; Phase 5 still writes the
+  cleaned files.
+
+Run data (`manifest.json`, `known_flat.txt`, the per-chapter folders) stays in
+the campaign under `--batch-dir`, default `<campaign>/notes/spell_pass_batch/`.
+Only the orchestrator writes the glossary.
+
 ## Batch review page
 
 This replaces Phase 3 only. Phases 0–2.5 and 4–7 are unchanged, and the
@@ -1180,8 +1333,23 @@ imply another.
 Every member must retain its own count, context, and sibling verdict; collapsing
 a group into one yes/no can approve hallucinated members invisibly.
 
+### A Table chatter button on every page
+
+Declare it at the top level of the queue, so the GM can dismiss out-of-game
+talk in one click instead of reading which reject a card means (OOTA ch004,
+2026-09-25); `render_review.py` passes it through to the page:
+
+```json
+"extraVerdicts": [{"key": "chatter", "label": "Table chatter",
+  "outcome": "Out-of-game talk, not a campaign name. Saved as ignored in <code>notes/.vtt_spell_pass_state.json</code>; the cue stays as spoken."}]
+```
+
+It is an ignore, never a correction. Reject still carries the card's own
+reject text (usually "add to the known set" when `reject_as: known`).
+
 ### What needs no review
 
+- `action ∈ {leave_alone, add_to_known_set}` (batch proposals) — no ruling needed.
 - Glossary rows that already exist; Phase 0's known-misspellings pass applies
   those deterministic rules.
 - Tokens Phase 2 drops as unambiguously non-campaign names. Summarize their
@@ -1196,9 +1364,10 @@ ran without queue items. `render_review.py` renders it into the page footer.
 
 ### What becomes a queue item
 
-Every surviving candidate becomes an item, including low-confidence and
-blocking cases. The queue must support correction, new-canon, ignore, and
-discuss rulings.
+Every surviving candidate (batch: `action ∈ {propose, propose_low_confidence,
+escalate, escalate_blocking}`) becomes an item, including low-confidence and
+blocking cases. The queue must support correction, new-canon, ignore, chatter
+and discuss rulings.
 
 **Approve always means apply the correction; "real name, not a misspelling"
 comes back as reject.** Each item's `reject_as` picks which reject its card
@@ -1232,7 +1401,7 @@ Item ids must round-trip to the pair. Use `<token>__<canonical>`, lowercased
 and non-alphanumerics collapsed to `_`, and keep a sidecar map in
 `spell_review/review_map.json` from id → `{token, canonical, section, count,
 reject_as}`. The page exports generic `approve`, `reject`, and `discuss`
-verdicts; map them back to the VTT decisions below. Accept the exported JSON
+verdicts, plus the `chatter` extra verdict; map them back to the VTT decisions below. Accept the exported JSON
 either pasted into chat or from the downloaded `decisions.json` file, and save
 it as `spell_review/decisions.json`. For paginated reviews, first retain and
 validate each page export separately; this file is the validated full-queue
@@ -1271,6 +1440,7 @@ modification time.
 | **approve**, proposed canonical is null | apply the correction with the canonical the GM named in the note; no canonical in the note → treat as **discuss** |
 | **reject**, `reject_as: known` | append `<token> — <context excerpt> — <date>` to `notes/vtt_known_additions.md`; no glossary row |
 | **reject**, `reject_as: ignore` | `state.py ignore "<token>"` |
+| **chatter** (Table chatter) | `state.py ignore "<token>"`, regardless of the item's `reject_as`. The cue stays as spoken. |
 | **discuss** + note naming a canonical | treat as `approve_correction` with the GM's canonical, not the proposed one |
 | **discuss**, no note | back to the shell, grouped with the other discussed pairs |
 | **unmarked** | undecided — leave the pair for the next run and say so |

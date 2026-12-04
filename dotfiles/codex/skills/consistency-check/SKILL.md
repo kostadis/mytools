@@ -30,6 +30,28 @@ skill.
 
 ## Workflow
 
+### 0. Resolve the Campaign Corpus
+
+Set `CAMP` to the absolute campaign workspace Mneme owns, then get the file
+lists before selecting or reading campaign context.
+
+```bash
+CORPUS=$(python3 ~/.codex/skills/_shared/corpus/corpus_files.py --campaign-dir "$CAMP" \
+  grounding party prep npcs summaries) || exit 2
+printf '%s\n' "$CORPUS"
+```
+
+Use the returned tab-separated kind, trust and absolute path rows as the file
+allowlist. If the helper refuses, stop before launching the checker and show its
+diagnostic to the GM. A declared empty prep kind is a valid prep-less result.
+Use `/corpus-gaps` for a suspected missing corpus file. The target, its exact
+source recap from run lineage, local session transcripts and logs, config,
+entity registry and VTT glossaries are separate workflow inputs.
+
+Use the declared `party` and `grounding` paths for the roster and backfill
+comparison. Session summaries are authoritative for campaign history. Confirm
+what was said or done in the session under audit against its transcript.
+
 ### 1. Identify the Document
 
 If the user passed a path, use it. Otherwise ask for the document path.
@@ -82,6 +104,33 @@ CAMP=<abs campaign root>
 test -f "$CAMP/config/config.yaml"        || echo "STOP: no $CAMP/config/config.yaml"
 test ! -e "$CAMP/config.yaml"             || echo "STOP: misplaced root config $CAMP/config.yaml"
 test -f "$CAMP/docs/entity_registry.yaml" || echo "STOP: no registry at $CAMP/docs/entity_registry.yaml"
+test -f "$CAMP/config/config.yaml" && CORPUS="$CORPUS" python3 - "$CAMP/config/config.yaml" <<'EOF'
+import os
+from pathlib import Path
+import sys
+import yaml
+
+cfg = Path(sys.argv[1]).resolve()
+grounding = {
+    Path(path).resolve()
+    for kind, _, path in (line.split("\t", 2) for line in os.environ["CORPUS"].splitlines()
+                          if line.startswith("grounding\t"))
+}
+documents = {entry["label"]: entry.get("path")
+             for entry in yaml.safe_load(cfg.read_text()).get("documents", [])}
+problems = []
+for label in ("campaign_state", "world_state"):
+    value = documents.get(label)
+    if not value:
+        problems.append(f"{label}: no configured path")
+        continue
+    path = (cfg.parent / Path(value).expanduser()).resolve()
+    if path not in grounding or not path.is_file():
+        problems.append(f"{label}: {path} must exist and resolve to a declared grounding file")
+if problems:
+    sys.exit("\n".join(f"STOP: {problem}" for problem in problems))
+print("Configured grounding inputs match the corpus")
+EOF
 ```
 
 `check_consistency.py` enforces the same rules itself (CampaignGenerator#484). It
@@ -96,22 +145,22 @@ Record the config path in the manifest.
 Session prep is required unless the user confirms there is none. It catches VTT
 transcription errors that grounding docs cannot.
 
-Search the whole `notes/` tree, not just `notes/session_prep/`. Candidate
-locations include:
-- `notes/session_prep/`
-- `notes/prep/`
-- `notes/sessions/`
-- every `handouts/` directory under `notes/` (`find notes -type d -name handouts`):
-  `notes/handouts/` in Out of the Abyss, `notes/sessions/handouts/` in older layouts
-- `notes/canon/`
-- `notes/threads/`
-- `notes/npcs/`
-- location or arc files directly under `notes/`
+Date-bound the search using the session date and the declared `prep` paths.
+Use dates in the names or contents and look for distinctive beats, NPCs, or
+locations in those files. Handouts, arc notes and location-based prep are
+candidates when declared. Use individual files returned under `grounding`,
+`summaries` or `npcs` for relevant supporting context. Inspect only the returned
+paths and keep their trust roles in view.
+
+If no declared prep matches the session, confirm the prep-less run with the GM
+and record `session_prep_used: false` and the reason. Keep a different session's
+prep out of the context. Treat a suspected omission as a `/corpus-gaps` question.
 
 Categorize candidates:
 - `HIGH`: exact dated/session/location prep, handouts used in this session, and
   NPC trackers.
-- `MEDIUM`: arc background, evidence maps, planning, prior session recap.
+- `MEDIUM`: arc background, evidence maps, runsheets, declared planning or
+  recent-events files, the previous declared session summary.
 - `LOW`: adjacent but off-session.
 
 Measure every candidate with Python character counts so the unit matches
@@ -138,11 +187,13 @@ answer `none`, continue but record that the run was prep-less.
 ### 4. Build Context
 
 Always include these context files when present:
-- `docs/party.md`
+- the PC roster returned by the corpus under `party` (if several could be the
+  roster, the one covering this session's PCs)
 - `notes/vtt_transcription_corrections.md`
 - `notes/vtt_known_additions.md`
 - the selected prep and handout files
-- the source recap when checking an enhanced recap
+- the source recap when checking an enhanced recap: its declared `summaries`
+  path if present, otherwise the exact input identified by the run lineage
 
 `check_consistency.py` auto-loads the configured `campaign_state` and
 `world_state` documents. It also renders `docs/entity_registry.yaml` as
@@ -326,6 +377,10 @@ Claude copy of this skill; here each is a rule plus at most a one-line example.
 
 #### False-positive filters — run these before anything reaches the table
 
+- Check findings about play against the declared session summaries and, for the
+  session under audit, its transcript. Campaign-bible chapter splits are
+  excluded from the evidence and prep inputs. A prior recap can help establish
+  pipeline lineage when it is the actual source of the target.
 - **Grep the target for the quoted text first.** The check attributes context
   text to the target. `grep -nF "<fragment>" <target>`; no hit means a false
   positive against this document. Worst at Stage 1, where `gm-assist.md` is

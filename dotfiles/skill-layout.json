@@ -35,9 +35,7 @@
       "voice-smooth/SKILL.md",
       "vtt-spell-pass/SKILL.md"
     ],
-    "claude_only": [
-      "vtt-spell-pass/batch"
-    ],
+    "claude_only": [],
     "codex_only": [
       "dialogue-edit/agents/openai.yaml",
       "grounding-refresh/agents/openai.yaml",

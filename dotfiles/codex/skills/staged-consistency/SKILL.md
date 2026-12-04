@@ -57,6 +57,21 @@ When the two skills differ on method, `consistency-check` wins; this skill
 overrides only the sequencing and stage-level manifest granularity described
 below.
 
+Do not shortcut the delegated procedure. These `consistency-check` steps are
+required at every stage:
+
+| Step | What it is | Why staging makes it more important, not less |
+|---|---|---|
+| 0 | Campaign corpus | Resolve session summaries, grounding, party and prep through Mneme before reading campaign context. |
+| 2 | Config resolution | The only valid config is `<campaign>/config/config.yaml`, always passed with `--config`; anything else is a STOP. Get it wrong once and every stage fails, or checks the wrong campaign. |
+| 3 | Prep discovery + tiered choice | Prep is what catches transcription errors, the reason this skill exists. |
+| 4 | Campaign-standard context set | A staged run uses it N+3 times; a dropped source is dropped N+3 times. |
+| 7 | VTT adjudication | Stage 2 is made of verbatim quotes. Grounding docs are blind to them; only the tape settles a quote. |
+| 6 + 8 | YAML manifest (sources + rulings) | With many stages, the manifest is the only record of what was ruled where. |
+
+Read the Codex `consistency-check` SKILL.md before the first stage and keep it in
+play throughout.
+
 CampaignGenerator auto-loads `docs/entity_registry.yaml` as authoritative canon,
 including aliases, `distinct`, and `rejected_aliases`. Reuse that automatic
 context at every stage; do not pass the raw registry through `--context`.
@@ -125,10 +140,39 @@ extract ran before Stage 1 fixes landed, this run is a redo, and the opening
 message says so. `.cg/activity.jsonl` names which file fed which; confirm that
 mapping with the user before checking anything.
 
-Also inventory transcripts and `zoom-summary.md`. Prefer the cleanest VTT for
-wording and a speaker-labelled transcript for attribution. Compare its distinct
-speakers with `docs/party.md`; a missing player often means another player ran
-that PC and attribution needs extra scrutiny. How to weigh each transcript and
+**Resolve campaign context before checking the roster or selecting evidence.**
+Set `CAMP` to the absolute campaign workspace Mneme owns. The directory
+inventory above selects this run's inputs and derived artifacts.
+
+```bash
+CORPUS=$(python3 ~/.codex/skills/_shared/corpus/corpus_files.py --campaign-dir "$CAMP" \
+  grounding party prep summaries) || exit 2
+printf '%s\n' "$CORPUS"
+```
+
+Use the returned kind, trust and absolute path rows for campaign context. If
+Mneme refuses, surface its diagnostic and stop before running a check. Report
+missing corpus entries through `/corpus-gaps`. The selected session's pipeline
+artifacts, transcripts, manifests, activity log and immediate upstream inputs
+remain scoped to that session. When a stage artifact is also a declared summary,
+use its declared path for historical corroboration.
+
+Keep the TOC for the config check and the approved context list. If the
+delegated check refreshes its TOC at a later stage and an approved path is
+absent, stop and resolve that discrepancy before continuing.
+
+Also inventory transcripts and `zoom-summary.md`, and check which carry speaker
+labels:
+
+```bash
+ls -la "$SESSION"/*.vtt "$SESSION"/*.md
+grep -oE '^\*\*[a-zA-Z][a-zA-Z ._-]{1,30}:\*\*' <candidate>.md | sort | uniq -c | sort -rn
+```
+
+Prefer `*.retranscribed.cleaned.vtt` for wording and a speaker-labelled source
+(a Zoom `.md`, or the raw `*.transcript.vtt` real-name labels) for attribution.
+Compare its distinct speakers with the declared `party` roster; a missing player
+often means another player ran that PC and attribution needs extra scrutiny. How to weigh each transcript and
 the zoom summary, attribution, retracted slips, and rules editions are method:
 they live in `consistency-check`, not here.
 
@@ -141,7 +185,9 @@ the ruling on its row or card, say that approving reverses it, and never re-ask
 it as new. If the ruling contradicts what the documents now say, present it as an
 open conflict with both sides, not as a finding. Example: OOTA Ch 65 re-asked a
 damage question the GM had ruled on earlier that day, and the GM reversed a
-correct ruling without seeing it. If a `consistency_report_stage*.md` exists,
+correct ruling without seeing it. When a prior ruling looks wrong, check the rule
+before calling it wrong: that audit was confident about RAW while reading the
+wrong rules edition, twice (`consistency-check`'s edition guidance). If a `consistency_report_stage*.md` exists,
 ask whether to re-check that stage or take it as settled; if settled, its
 rulings become the propagation checklist for step 8. Prior manifests are otherwise hypotheses and
 history, not proof: re-verify any ruling touched by the current findings.
@@ -156,49 +202,70 @@ produced by this run; do not fabricate a manifest for an unrun stage. Name Stage
 these choices before doing setup work: check Stage 0 alone; check Stage 0 plus a
 focused manual VTT sweep; or stop and run `session-doc-run` first.
 
-### 1. Choose Review Mode
+### 1. Choose the Stage 2 Call Shape; Review Delivery Follows the Count
 
-Ask whether to review each stage in a batch page or interactively in chat. Ask
-every run and do not remember a default. Batch mode keeps the severity table in
-chat but moves the rulings to one standalone page per stage. The rest of the
-stage order and apply workflow stays unchanged.
+Once the inventory is in, ask one question in chat every run (do not remember a
+default):
+
+> **Stage 2 call shape: grouped or per-scene?**
+> - **Grouped**: every scene in one `check_consistency.py` call, findings ruled
+>   on one review page for the stage (step 5).
+> - **Per-scene**: one `consistency-check` per scene, gated scene by scene.
+
+Where rulings are made is not a question; it follows the count, per stage:
+
+- **3 or fewer** pending questions or approvals: ask them in chat.
+- **More than 3**: a Tailscale review page for that stage (see **Batch Review
+  Page**). Never a Claude Artifact.
+
+The severity table is always presented in chat, whichever route the rulings take.
 
 ### 2. Resolve Config and Choose Session Prep
 
-Resolve config once and reuse it. Pass `<campaign>/config/config.yaml`
-explicitly, or follow `consistency-check`'s absolute-path temporary-config
-procedure if its relative document paths resolve incorrectly. Locate the
-CampaignGenerator script or installed command instead of assuming a home path.
+Locate the CampaignGenerator script (`<repo>/session_doc/check_consistency.py`,
+repo at `~/CampaignGenerator` or `~/src/CampaignGenerator`) or the installed
+`check_consistency` command; `ls` before building any command.
 
-Before running any stage, locate prep candidates and ask the user to choose the
-prep set. Delegate the character-count table, HIGH/MEDIUM/LOW subtotals, and
-choice totals to the full `consistency-check` procedure. Do not recreate a
-second sizing method here. Use the same approved `prep_selection`—tier, exact
-files, per-file counts, and prep-only `total_chars`—for every stage.
+Validate the config against the grounding paths resolved in step 0: run
+`consistency-check` step 2's preflight and pass
+`--config <abs campaign>/config/config.yaml` at every stage. A misplaced config,
+unresolvable document paths or a missing registry is a STOP to report, never
+something to work around (no temporary config, symlink or path rewrite). Settle
+this before Stage 0; a config mistake repeated across every stage is the most
+expensive error this skill can make.
 
-Search the whole `notes/` tree, including:
-- `notes/session_prep/`
-- `notes/prep/`
-- `notes/sessions/`
-- every `handouts/` directory under `notes/` (`find notes -type d -name handouts`):
-  `notes/handouts/` in Out of the Abyss, `notes/sessions/handouts/` in older layouts
-- location, arc, NPC, and canon notes
+Delegate prep discovery to `consistency-check` step 3; do not use a shortened
+version. Run it against the declared `prep` paths: date-bound the search, check
+for matching beats and handouts, and present the HIGH/MEDIUM/LOW choices in chat.
+A declared empty prep kind supports a prep-less run. Let `consistency-check` own
+the per-file character counts, tier subtotals and choice totals. Hold the
+approved `prep_selection` (tier, exact files, per-file counts, prep-only
+`total_chars`) and reuse it unchanged at every stage: discover once, reuse at
+every stage.
 
-If the user says `none`, proceed but record in the final summary that the run was
-prep-less and may miss transcription errors.
+Ask explicitly and do not proceed without an explicit answer. If the user says
+`none`, or prep genuinely does not exist, run anyway and record
+`session_prep_used: false` with the reason in every stage's manifest.
 
-For a backfilled session with no dated prep, look for a matching chapter in
-`docs/chapters/`. Match by distinctive people, locations, and events, never by
-chapter number alone; renumbering can make the directory, recap, campaign state,
-and chapter filenames disagree. Treat chapter prose as corroboration, not tape.
-Do not edit the chapter to match downstream output; record remaining divergence
-as carry-forward.
+For a backfilled chapter, match the session to a declared summary using its date
+and distinctive events. Chapter numbers can drift after renumbering. Use reviewed
+session summaries for campaign history and the selected session's transcript for
+what happened at the table. If the session has no declared summary, report the
+gap and adjudicate against the available session evidence. Keep campaign-bible
+chapter splits out of the review context.
 
-Use one `--context` flag containing the complete selected prep set plus every
-standard context file that is not auto-loaded: `docs/party.md`,
-`notes/vtt_transcription_corrections.md`, and `notes/vtt_known_additions.md`.
+Use one `--context` flag (`nargs="+"`; a second flag silently overwrites the
+first) containing the complete selected prep set plus every standard context
+file that is not auto-loaded:
+
+- the PC roster selected from the declared `party` paths in step 0;
+- `notes/vtt_transcription_corrections.md`, the wrong-to-right ASR glossary;
+- `notes/vtt_known_additions.md`, names confirmed real but not yet promoted to
+  the registry.
+
 Reuse the identical resolved list at each stage; the registry remains present
-through CampaignGenerator's automatic canonical rendering.
+through CampaignGenerator's automatic canonical rendering. Pre-read the
+glossaries while building the tiers; they routinely surface findings outright.
 
 ### 2b. Verbatim Sweep
 
@@ -232,8 +299,14 @@ Fix gm-assist before enhancing, never after. It is the spec `enhance_summary`
 renders from, so a Stage 0 fix usually does not recur at Stage 1 (usually: see
 the survival check in step 4). Example: on OOTA Ch 48,
 Stage 0 found 12 issues, then Stage 1 found only 6 on a summary three times
-longer. If the file has already been enhanced from, Stage 0 is not a first pass: say
-so in the manifest, or its finding count will read as a clean result.
+longer. Every Stage 0 fix survived the regeneration. One fix also generalised:
+an out-of-character label applied to a table-chatter quote at Stage 0 was
+re-applied by the enhancement to a second, previously unseen quote in the same
+anecdote, with the correct speaker. Fixing the spec changes what the renderer
+produces, not just what it copies. If the file has already been enhanced from,
+Stage 0 is not a first pass: Stage 1 rulings will have been propagated back into
+it and the check cannot re-find them. Say so in the manifest, or its finding
+count will read as a clean result.
 
 After the report:
 - Present a severity-ranked table.
@@ -304,18 +377,24 @@ Pay special attention to:
 - invented precise dice values, duplicated or lost events, and truncated quotes
 - DM asides relocated onto the wrong mechanical result
 
+Example NPC affiliation invention: Prutha "committed to the Order of the
+Gauntlet" when the party roster says Lathander convert. None of the
+enhancement-pass failure modes are catchable from grounding docs; verify each
+against the tape (for dice values, grep the VTT for the literal number;
+timestamp-only hits mean invented).
+
 Apply only approved fixes before moving to stage 2.
 
 ### 5. Stage 2: Scene Extractions
 
 `<scene-dir>` below is `scene_extractions_new/` or `scene_extractions/`,
-whichever this session has (step 0). The call shape depends on the review mode
+whichever this session has (step 0). The call shape is the one
 chosen in step 1:
 
-- **Interactive review:** run the `consistency-check` procedure for each
+- **Per-scene:** run the `consistency-check` procedure for each
   `<scene-dir>/0*.md` file in scene order. After each scene, ask whether to
   continue or revisit before advancing.
-- **Batch review:** enumerate every selected `<scene-dir>/0*.md` path
+- **Grouped:** enumerate every selected `<scene-dir>/0*.md` path
   explicitly in scene order and pass the complete ordered path list to one
   CampaignGenerator `check_consistency` invocation. This is a grouped document
   audit: common context is transmitted once, and the CLI requires an explicit
@@ -345,7 +424,7 @@ transcript settles neither; R3 means a purportedly verbatim span contains an
 editorial insertion. Quote verification complements, but never replaces, manual
 VTT adjudication of wording and speaker attribution.
 
-For grouped batch review, follow the ordinary `consistency-check` context and
+For the grouped shape, follow the ordinary `consistency-check` context and
 backend rules, but invoke the CLI once with every scene path before the flags:
 
 ```bash
@@ -400,7 +479,10 @@ the order passed, then `## Cross-document findings`; a clean scene is the
 literal word `CLEAN`. Count `**Location**` within each `## D` section and
 reconcile the per-scene totals with the command summary. Do not use a
 single-document heading count for grouped output. Review the cross-document
-section as new findings, not a recap. Peer scenes are not evidence for each
+section as new findings, not a recap. Grouped mode is stricter about the
+`**Location:**` variant that makes single-document runs report a false zero:
+there, format drift is a protocol failure that stops the run rather than a scene
+quietly reported clean. Peer scenes are not evidence for each
 other: two scenes agreeing on a name does not make it right, so never pick a
 winner by frequency.
 
@@ -415,11 +497,37 @@ that narration may reuse literally. A fix made only in `session-summary.md` can
 be undone later if the scene extraction still carries the bad quote or wrong
 attribution.
 
+VTT adjudication is not optional here. A quote is a span of the tape or it is
+not, and no grounding doc can settle one. For every flagged quote, go to the
+transcript per `consistency-check`, and watch for its two highest-value catches:
+
+- **Retracted GM slips**: a name the GM misspoke, was corrected on, and fixed on
+  tape, which the extractor captured uncorrected. Grep ±20 lines for
+  `"I meant"`, `"sorry"`, `"you're right"`, `"hold on"`, `"different character"`.
+- **A garble that fused two characters**: one invented name can hold two PCs'
+  actions; a blind glossary replace then credits one character's deeds to
+  another and looks more canonical afterwards. Read every instance in context
+  and discriminate by class feature before replacing. A race+class pair
+  matching nobody in the party roster ("the tortle barbarian") is the loudest
+  signal.
+
 When correcting quote-level transcription drift:
 - Preserve speaker attribution and table tone.
-- Add a brief editorial note when the quote differs from raw ASR but matches
-  prep or transcript evidence.
-- Do not strip table jokes or table vocabulary that the group actually uses.
+- Add an italic editorial note in the speaker attribution explaining the
+  discrepancy between raw ASR capture and prep canon, so the next narrator pass
+  has an audit trail. Example: `**GM** — *voicing Prutha (transcript per
+  session-prep canon; raw Otter capture said "my uncle Seidan comes for
+  everyone" — a mishearing of "great-uncle said dawn")*`
+- Do not strip table chatter, jokes or player improvisations the table values.
+  Some flagged "errors" are intentional flavor; the Phandalin "blacklist" /
+  "blood money list" terminology is real out-of-character table vocabulary, so
+  preserve it.
+
+In the per-scene shape, after each scene's fixes ask whether to continue or
+revisit; do not auto-advance. In the grouped shape that gate moves to the review
+page (or chat, for 3 or fewer rulings): the grouped report is advisory until the
+user rules, and every finding needs an explicit ruling before an edit lands.
+Finding counts here routinely exceed the 3-ruling threshold.
 
 ### 6. Stage 3: Narration
 
@@ -444,10 +552,17 @@ Severity orders review; it does not authorize a fix. Mark canon judgments as
 `consistency-check` false-positive filters before placing a finding in the
 table.
 
-Do not trust a `No issues found` command banner. Read the saved report and count
-findings from its body; grouped Stage 2 uses its per-document sections rather
-than the single-document heading convention. Continue automatically only when
-the body is genuinely clean. If a stage has no issues, say so and continue.
+Never auto-advance on a zero count from the banner. `check_consistency.py`
+counts the literal string `**Location**`, but models routinely emit
+`**Location:**`, so `No issues found.` can be a false negative while the body
+lists a dozen issues. Derive your own count from the saved report: the finding
+delimiter changes from run to run, so no single pattern is safe (`grep -c "^### "`
+can return 0 on a report with twelve findings, and `^- \*\*` can return 48
+against 12). Run every candidate pattern, read enough of the body to see which
+matches, and record the delimiter you counted. Advance automatically only when
+your count is zero and you have read the body. Grouped Stage 2 counts by its
+per-document sections (step 5). If the backend reported an auto-continuation,
+inspect the report for a seam before believing any count.
 
 ### 8. Fix Propagation
 
@@ -483,9 +598,11 @@ flag.
 Never edit `logs/*_enhance_summary.md`. It is the run log, and residue there is
 expected; name it as out of scope.
 
-Also survey grounding documents such as `world_state.md` and `party.md` before
-deciding the direction of propagation. They may already be correct while the
-generated artifact is wrong. Never bulk-replace a name, title, color, or other
+Check the declared grounding and party files from step 0 for propagation; a
+VTT-confirmed correction may also affect a timeline or a per-character note.
+Check the direction before editing: in one run the GM asked for a grounding-doc
+fix and the docs were already right; the recap was the wrong one. Survey first,
+then say plainly which file was actually wrong. Never bulk-replace a name, title, color, or other
 ambiguous token across the campaign; enumerate and read each hit first. Put any
 known but unapplied sibling or grounding-document correction in `carry_forward`.
 
@@ -562,12 +679,20 @@ For every stage:
    Stage 2 is the exception to the single-document call shape: use the grouped
    invocation defined in step 5, then consolidate its per-scene and cross-scene
    findings into this stage's one table.
-2. Apply only unambiguous mechanical corrections that need no ruling, and name
-   their count and touched files in the review `footer`.
+2. Auto-apply only Trivial items (list them, do not ask) and unambiguous
+   corrections with exactly one right answer: a two-word factual correction, or
+   a proper-noun spelling already settled in the glossary or entity registry.
+   Name their count and touched files in the review `footer`. Everything else
+   (every Critical, Moderate and Minor needing judgement) becomes a card. So does
+   any real-name scrub in a speaker label: it asserts who said the line, which is
+   an attribution change, not a mechanical fix.
 3. Create `<session-dir>/staged_review/review_items_stage<N>.json` using the
    shared input schema, with its own `reviewId` (e.g. `<chapter>:stage-<N>`).
    Every Critical, Moderate, or Minor judgement call gets one item; reuse the
-   table number as a stable id such as `s1-03`. Per the contract's multi-page
+   table number as a stable id such as `s1-03` (stage 1, finding 3). At most 100
+   decision items per page; above that, split the queue into pages, each with
+   its own review ID, item subset and decisions file, covering every item once.
+   Set `eyebrow` to `<campaign> · <chapter> · stage N — <filename>`. Per the contract's multi-page
    rule, each stage has its own items, page and decisions files, so a later
    stage never overwrites the question an earlier one asked.
 4. Render the page:
@@ -580,8 +705,12 @@ For every stage:
    ```
 
 5. Prefer starting `serve_review.py` with that stage's page, items, and decision
-   paths, then give the user its capability URL and keep it running. Otherwise
-   give the HTML path. Resume only after **Save to VM** succeeds, they paste the
+   paths (`--out <session-dir>/staged_review/decisions_stage<N>.json --host
+   <current tailscale IPv4> --port <port>`), following `tailscale-publish` for
+   bind address, lifetime and reuse of a healthy server. GET the capability URL
+   once to confirm it serves and shows **Save to VM**, give the user that URL,
+   and keep it running until the save is read back. Otherwise give the HTML
+   path. Never poll. Resume only after **Save to VM** succeeds, they paste the
    exported JSON, or they point to the downloaded file.
 6. Save the export as `<session-dir>/staged_review/decisions_stage<N>.json` and
    validate it: `python "$REVIEW_PAGE/read_decisions.py" --in
@@ -591,9 +720,23 @@ For every stage:
    discussed items with their notes into one chat pass, and carry unmarked ids
    forward as unresolved. Then advance to the next stage.
 
-Each card must state the actual consequences of both choices and cite the
-affected files. Where the audit may be wrong because its grounding source is
-stale, include evidence for both sides.
+Each card follows the review-artifact Card standard (`CONTRACT.md`): the exact
+before and after go in `edit`, and every card you are not confident about
+carries your pick in `guess`/`guessWhy`. Each card must state the actual
+consequences of both choices and say which file each fix lands in; one page
+often spans a scene, `gm-assist.md` and a glossary. Where the audit may be wrong
+because its grounding source is stale, say so in `ev` with evidence for both
+sides; those are the most valuable cards. A finding that carries a prior GM
+ruling (step 0) quotes it in `ev`. Write each card to the stage's own items file
+named above.
+
+```json
+{ "id":  "s1-03",
+  "t":   "Manshoon in person, or a simulacrum?",
+  "y":   "Edit <code>entity_registry.yaml:2361</code> to drop “appears as Manshoon’s Simulacrum.” The recap and both grounding docs are correct; the registry is the stale side.",
+  "n":   "He was a simulacrum. The recap, campaign_state and world_state get corrected instead.",
+  "ev":  "All four checks ruled against the recap citing the registry under “canon outranks generated docs.” But <code>20260810_race_to_the_vile_door.md:28</code> rebuilds him as “the real man, depleted” at CR 12." }
+```
 
 Verdict mapping:
 
@@ -601,16 +744,56 @@ Verdict mapping:
 |---|---|
 | **approve** | Apply the card's stated fix, then run the propagation sweep across every touched artifact |
 | **reject** | Leave files unchanged and log the finding as deferred |
-| **discuss** + note | Follow the note; a canon ruling may require correcting a source and regenerating rather than editing generated output |
+| **discuss** + note | Read the note first. GMs often write the ruling itself there ("Fix to Norbus", "It was on Valphine"); an unambiguous note is a ruling, so apply it without another round of questions. A canon ruling may belong in a grounding doc. Take it to chat only when the note is ambiguous or asks you to check something first |
 | **discuss**, no note | Return all such findings to chat as one grouped pass |
 | **unmarked** | Keep unresolved; do not silently treat it as rejected or advance past unresolved Critical findings without saying so |
 
 Never infer approval from an HTML or queue file's existence, mtime, or browser
 storage. Only pasted or saved decision JSON authorizes edits.
 
+Grounding-doc rewrites still stop. `campaign_state.md`, `world_state.md`,
+`planning.md` and the party roster are CampaignGenerator outputs: an approved
+card implying a change to one means fixing the source and regenerating, never a
+hand-edit. Say so on the card's `y` when it applies.
+
 An approval on the page authorizes the stated file edit, not an external action
 such as posting a GitHub comment; obtain separate confirmation immediately
-before that visible action. An accepted fix still receives the full propagation
-sweep, including sibling artifacts outside the page's review scope. Review scope
+before that visible action, and record the resulting URL in the manifest. An
+accepted fix still receives the full propagation sweep, including sibling
+artifacts outside the page's review scope, and every section of each sibling
+(Summary prose, Scenes bullets, Items), not just the first place the fact
+appears. Review scope
 and propagation scope are different: do not silently broaden the former or
 truncate the latter.
+
+Manifest each ruling like any other (step 9), noting it came via the review page
+and whether a `discuss` item was settled from the note or needed back-and-forth.
+
+## Notes
+
+- This skill is intentionally heavy. It exists for sessions that matter: chapter
+  releases, sessions shared externally, sessions whose narration already went
+  wrong. For a quick check of one document, use `consistency-check` directly.
+- Method lives in `consistency-check`; sequencing lives here. Put a lesson about
+  how to check there; only staging, gating and propagation rules belong here.
+- Skipping prep collapses the value of this skill. Prep wired into every stage is
+  why the staged pattern beats a one-shot check.
+- Use the full campaign-standard context set; do not reintroduce the raw
+  registry into `--context`.
+- Stages fail differently: gm-assist on names (prep and glossaries catch it),
+  session-summary on numbers, attribution and ordering (only the VTT), scene
+  extractions on verbatim quote fidelity (only the VTT), narration on voice
+  drift. Expect a poor report hit-rate on the enhanced and verbatim stages and
+  say so.
+- Grouped Stage 2 is a call-shape change, not a review-gate change. It removes no
+  human checkpoint. If a grouped report ever auto-applies anything, glossary
+  anchors included, that is the bug.
+- The OOTA Ch 65 Stage 2 run (2026-08-27) is why step 0 reads `.sources.yaml`
+  first: it carded a question the Stage 0 manifest had already ruled on the
+  opposite way, and that earlier ruling was right. A prior ruling makes a finding
+  a conflict to surface, never a question to re-ask.
+- The Phandalin Ch 41 run (2026-05-17) was the discovery case: 11 prep-canonical
+  issues survived a late-stage one-shot check that returned "no major issues",
+  and were trivially catchable at Stage 0 with prep wired in.
+- See `$CAMPAIGNS_ROOT/STAGED_CONSISTENCY_HOWTO.md` (`$CAMPAIGNS_ROOT` defaults
+  to `~/src/campaigns`) for the methodology rationale and pipeline diagram.
