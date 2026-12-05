@@ -40,7 +40,16 @@ Inline Approve/Reject/Discuss and named picks record decisions on the same page.
 
 ## Serve and verify
 
-Reuse an appropriate healthy server when it can serve this frozen bundle and preserve its saves. Otherwise follow `$tailscale-publish` and [the durable serving guidance](../_shared/review-artifact/SERVING.md), using this bundle server:
+Reuse an appropriate healthy server when it can serve this frozen bundle and preserve its saves. Otherwise follow `$tailscale-publish` and [the durable serving guidance](../_shared/review-artifact/SERVING.md), defaulting to the **dual private transport profile** (`--profile dual`) with both the exact Tailscale IPv4 and exact private LAN IPv4 addresses on the same service. Select the exact page with `--page`, or omit it to verify the first page. Use `--page index.html` for the index.
+
+```bash
+python "$SKILL_DIR/scripts/serve_bundle.py" \
+  --bundle /absolute/path/review-bundle --profile dual \
+  --host THE_EXACT_TAILSCALE_IPV4 --lan-host THE_EXACT_LAN_IPV4 \
+  --page index.html --port 8765
+```
+
+Fall back to Tailscale-only (`--host THE_EXACT_TAILSCALE_IPV4`, omitting `--profile dual` / `--lan-host`) only when no private LAN IPv4 address is available or the user explicitly requests Tailscale-only delivery:
 
 ```bash
 python "$SKILL_DIR/scripts/serve_bundle.py" \
@@ -48,19 +57,8 @@ python "$SKILL_DIR/scripts/serve_bundle.py" \
   --host THE_EXACT_TAILSCALE_IPV4 --port 8765
 ```
 
-For the dual private transport profile, supply the exact LAN and Tailscale
-IPv4 addresses to the same service. Select the exact page with `--page`, or
-omit it to verify the first page. Use `--page index.html` for the index.
-
-```bash
-python "$SKILL_DIR/scripts/serve_bundle.py" \
-  --bundle /absolute/path/review-bundle --profile dual \
-  --host THE_EXACT_TAILSCALE_IPV4 --lan-host THE_EXACT_LAN_IPV4 \
-  --page page-001/review.html --port 8765
-```
-
 The startup report supplies `verified_urls` and names any unavailable route.
-Provide both verified URLs in the first private handoff. When one route fails,
+Always provide both verified Tailscale and LAN URLs in the initial private handoff. When one route fails,
 include the remaining verified URL and name the failed route. Both routes use
 the same save handler, revision, lock, decisions, and receipts. Verify
 cross-route saves and a restart with a disposable review before handoff.
@@ -72,7 +70,7 @@ artifacts. Run long reviews under a durable process manager and record the unit
 and decisions paths. Restart only that service and reuse its state and bundle.
 A stale tab receives a save conflict and should reload before continuing.
 
-The default is Tailscale when the complete pending set exceeds three; the user's explicit routing choice takes precedence, including chat for Discuss follow-ups. Count the whole set before routing; pagination does not reset that count.
+The default is dual private delivery (Tailscale + LAN) when the complete pending set exceeds three; the user's explicit routing choice takes precedence, including chat for Discuss follow-ups. Count the whole set before routing; pagination does not reset that count.
 
 Before handoff, check the exact URL, current-page navigation, **Save to VM**, and narrow-screen layout. Test a temporary fixture for individual selection, note preservation under bulk, exact keep-original mapping, reload restoration, and stale/foreign-save rejection. Never write synthetic approvals to a live review. Fresh queues start unmarked. Hosted saved queues restore validated real choices, notes and picks; the index shows per-page saved counts.
 
