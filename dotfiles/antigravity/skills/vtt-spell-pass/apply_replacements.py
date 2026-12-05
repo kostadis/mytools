@@ -1,0 +1,1 @@
+../../../shared/skills/vtt-spell-pass/apply_replacements.py

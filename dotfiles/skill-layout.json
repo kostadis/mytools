@@ -15,6 +15,7 @@
   ],
   "intentional_adapters": {
     "paired": [
+      "campaign-prep/SKILL.md",
       "consistency-check/SKILL.md",
       "dialogue-edit/SKILL.md",
       "dialogue-edit/references/review-and-apply.md",
@@ -37,6 +38,8 @@
     ],
     "claude_only": [],
     "codex_only": [
+      "_shared/batch-chapters/SKILL.md",
+      "campaign-prep/agents/openai.yaml",
       "dialogue-edit/agents/openai.yaml",
       "grounding-refresh/agents/openai.yaml",
       "grounding-refresh/references/port-review.md",
@@ -45,7 +48,13 @@
       "speaker-attribution/agents/openai.yaml",
       "summary-native-npc-delta/agents/openai.yaml",
       "tailscale-publish/agents/openai.yaml",
-      "voice-critic/agents/openai.yaml",
+      "voice-critic/agents/openai.yaml"
+    ],
+    "antigravity_only": [],
+    "claude_antigravity": [
+      "batch-chapters/SKILL.md"
+    ],
+    "codex_antigravity": [
       "voice-critic/references/checks-and-report.md"
     ]
   }

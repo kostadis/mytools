@@ -22,3 +22,5 @@ jobs:
         run: bash dotfiles/check-skill-sync.sh
       - name: Test Codex link management
         run: bash dotfiles/tests/test-codex-links.sh
+      - name: Test Antigravity link management
+        run: bash dotfiles/tests/test-antigravity-links.sh
