@@ -1,7 +1,7 @@
 {
   "name": "ship",
   "version": "0.1.0",
-  "description": "/ship [merge] runs the whole commit-push-PR(-merge) sequence from one command; /sync switches to the default branch and pulls without the model",
+  "description": "/ship-pr [merge] runs the whole commit-push-PR(-merge) sequence from one command; /sync switches to the default branch and pulls without the model",
   "userConfig": {
     "branch_overrides": {
       "type": "string",

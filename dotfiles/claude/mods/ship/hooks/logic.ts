@@ -1,4 +1,4 @@
-// Pure parts of ship: the prompt /ship hands the model, and /sync's plan.
+// Pure parts of ship: the prompt /ship-pr hands the model, and /sync's plan.
 
 export function parseArgs(args: string): { isMerge: boolean; note: string } {
   const words = args.trim().split(/\s+/).filter(w => w.length > 0)
@@ -16,7 +16,7 @@ export function shipPrompt(isMerge: boolean, note: string): string {
   ]
   if (isMerge) {
     steps.push(
-      'Merge the PR with mcp__github__merge_pull_request. The user typed `/ship merge`: that is their explicit go-ahead to merge this PR, and only this one.',
+      'Merge the PR with mcp__github__merge_pull_request. The user typed `/ship-pr merge`: that is their explicit go-ahead to merge this PR, and only this one.',
       'Switch to the default branch (or the repo\'s working branch where CLAUDE.md names one) and pull; delete the merged local branch with `git branch -d`. In a worktree, leave the worktree in place and say so.',
     )
   } else {
@@ -24,7 +24,7 @@ export function shipPrompt(isMerge: boolean, note: string): string {
   }
 
   return [
-    '/ship: ship the current work in this repository, in order:',
+    '/ship-pr: ship the current work in this repository, in order:',
     ...steps.map((step, i) => `${i + 1}. ${step}`),
     ...(note === '' ? [] : [`Note from the user: ${note}`]),
     'Finish with one short line per step: what happened, the PR URL, and anything you skipped and why.',

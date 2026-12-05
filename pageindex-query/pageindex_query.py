@@ -29,7 +29,7 @@ import urllib.request
 sys.path.insert(0, os.path.expanduser('~/src/PageIndex'))
 
 DEFAULTS = dict(
-    store=os.path.expanduser('~/src/PageIndex/results/store'),
+    store=os.environ.get('PI_STORE', os.path.expanduser('~/src/PageIndex/results/store')),
     doc=None,  # will be resolved to first available doc
     base_url=os.environ.get('PI_API', 'http://192.168.1.147:8001/v1'),
     model=os.environ.get('PI_MODEL', 'openai/qwen3.8-flash-next'),
