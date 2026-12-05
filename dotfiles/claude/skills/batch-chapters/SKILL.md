@@ -29,6 +29,14 @@ saved rulings before applying edits. Reuse explicit review routing and run choic
 already established in this conversation; ask only for missing or changed choices. An
 explicit user routing choice overrides this default.
 
+When the batch opts into dual private delivery, use the shared review-pages
+bundle service and verify the exact page on the LAN and Tailscale addresses.
+Give both verified URLs in the initial review handoff and identify either route
+that failed. Reuse one service and save state. Verify cross-route save and
+readback on a disposable review. When a paginated review accompanies a managed
+grounding merge, verify its frozen Git artifacts and saved decisions through
+the review-pages Git replay gate before merging.
+
 For large review queues, cap each page at 100 decision items and provide numbered pages
 with previous/next navigation and per-page saved progress. Keep Clef batches first when
 requested. Give each page its own review ID and validated decision file; aggregate

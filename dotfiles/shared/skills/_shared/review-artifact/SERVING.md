@@ -31,9 +31,11 @@ review service before creating another. This does not require changing the
 machine's network or login configuration on every run.
 
 Record the exact service/unit or other manager, executable, working directory,
-bind IP/port, bundle manifest and decisions paths. Bind user delivery only to the
-current Tailscale IPv4 address; loopback is for local tests. Keep credentials and
-capability tokens out of logs shared beyond the intended review audience.
+bind IP/port, bundle manifest and decisions paths. Bind user delivery to the
+current Tailscale IPv4 address. For the review-pages dual private profile, bind
+a second listener only to the exact private LAN IPv4. Use one process and one
+runtime state path for both listeners. Keep credentials and capability tokens
+out of logs shared beyond the intended review audience.
 
 If review access fails, inspect process/service status, exit logs, current
 Tailscale address, port binding and the exact capability URL before restarting.
@@ -72,9 +74,10 @@ to a live decision endpoint. A new queue with no real save must remain unmarked.
 
 ## Verify before handoff
 
-- GET the exact capability page; check current-phase navigation and Save to VM
-  marker. Reject malformed saves and unknown item/review IDs without writing a
-  decisions file. Do not infer an approval from a successful GET.
+- GET the exact capability page on each requested route and check the frozen
+  digest, current-phase navigation and Save to VM marker. For a dual handoff,
+  provide both verified URLs together. If either route is unavailable, report
+  the failed route and share the surviving verified URL.
 - For [audio](AUDIO.md), verify original-source and clip hashes, clip bounds and
   duration, unknown-path rejection, and byte-range seeking (206). Use short
   allowlisted clips and `preload="none"`; avoid embedding large audio collections.
@@ -84,8 +87,11 @@ to a live decision endpoint. A new queue with no real save must remain unmarked.
   larger layout, so use device emulation or inspect layout dimensions when unsure.
 - Check executable script blocks as JavaScript and JSON data blocks as JSON;
   passing an `application/json` block to `node --check` is a test error.
-- Confirm saved progress, notes and named picks survive reload/navigation in the
-  temporary fixture, while the live queue remains free of synthetic choices.
+- Confirm saved progress, notes and named picks survive reload and restart in the
+  temporary fixture. For dual delivery, save through both private routes and
+  read back both saves across routes. Check that stale or foreign saves leave
+  the committed revision intact. The saved receipt commits the raw export. The
+  service can restore the normalized decisions from that receipt after an interruption.
 
 Stop after handing off. Resume on the user's saved-ruling signal, not a loop
 polling for decisions. UI/lifecycle changes alone do not authorize content edits.
