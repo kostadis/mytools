@@ -18,7 +18,7 @@ async function sync($: EngineInterface, overrides: string): Promise<string> {
 
   const dirty = dirtyCount((await git($, repo, ['status', '--porcelain'])).stdout)
   if (dirty > 0) {
-    return `sync: ${dirty} uncommitted change${dirty === 1 ? '' : 's'}; nothing done. /ship or commit them first.`
+    return `sync: ${dirty} uncommitted change${dirty === 1 ? '' : 's'}; nothing done. /ship-pr or commit them first.`
   }
 
   const head = await git($, repo, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'])
@@ -59,7 +59,7 @@ export const register: Register = (on, options) => {
   on('session.start', async ($, e, next) => {
     const started = await next(e)
     await $.command.register({
-      name: 'ship',
+      name: 'ship-pr',
       description: 'Commit, push and open a PR (add "merge" to merge it and pull)',
       argumentHint: '[merge] [note]',
     })
@@ -71,7 +71,7 @@ export const register: Register = (on, options) => {
     return started
   })
 
-  on('command.run', { command: 'ship' }, async ($, e) => {
+  on('command.run', { command: 'ship-pr' }, async ($, e) => {
     const { isMerge, note } = parseArgs(e.args)
     void $.prompt.submit({ text: shipPrompt(isMerge, note) })
 

@@ -100,7 +100,8 @@
     "frontend-design@claude-plugins-official": true,
     "typesafe@typesafe-ai": true,
     "rust-analyzer-lsp@claude-plugins-official": true,
-    "runpod@runpod": true
+    "runpod@runpod": true,
+    "superpowers@claude-plugins-official": true
   },
   "extraKnownMarketplaces": {
     "typesafe-ai": {
@@ -119,11 +120,11 @@
   "effortLevel": "xhigh",
   "modelSettings": {
     "claude-opus-5-5": {
-      "effortLevel": "medium",
-      "autoCompactWindow": 400000
+      "effortLevel": "low",
+      "autoCompactWindow": "auto"
     },
     "claude-haiku-5-5": {
-      "autoCompactWindow": 400000
+      "autoCompactWindow": "auto"
     }
   },
   "tui": "default",
