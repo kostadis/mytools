@@ -1,0 +1,1 @@
+../../../shared/skills/no-mech/scan_quotes.py

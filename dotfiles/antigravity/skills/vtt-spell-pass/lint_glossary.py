@@ -1,0 +1,1 @@
+../../../shared/skills/vtt-spell-pass/lint_glossary.py

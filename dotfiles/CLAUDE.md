@@ -30,6 +30,15 @@ check that set and `./codex-links.sh --apply` to create missing links or repair
 wrong symlinks. It leaves extra live skills alone and refuses to overwrite a
 real file or directory.
 
+Antigravity global customizations live under `~/.gemini/config/` (built-in
+skills stay separate under `~/.gemini/antigravity-cli/builtin/`). Run
+`./antigravity-links.sh` to check and `./antigravity-links.sh --apply` to link
+`AGENTS.md`, `skills/` (whole dir, exposing `_shared/` and all 19 ported
+campaign/review skills), and `agents/` (whole dir) into `~/.gemini/config/`,
+and to seed `~/.gemini/config/mcp_config.json` from the secret-free baseline
+`antigravity/mcp_config.json` when missing or empty (`mcp_config.json` stays a
+real per-machine file so local tokens/paths never enter this public repo).
+
 `settings.json` is per-machine because it names machine-local tools (`rtk`, the MemPalace hook scripts, `~/.claude/hooks/cbm-*`) and Claude Code rewrites it. `plugins/known_marketplaces.json` is per-machine because it embeds per-user absolute paths (`/home/kostadis/…` vs `/home/kroussos/…`) and refreshed timestamps. The copies of both under `claude/` are reference baselines only and can drift from any live machine.
 
 `skills/` and `agents/` are linked as whole directories, so a new skill written to `~/.claude/skills/<name>/` lands in this repo automatically. **Link `skills/` whole, never per skill**: per-skill links go stale on every pull that adds a skill, and miss `skills/_shared/`, which five skills read as `~/.claude/skills/_shared/…`. Claude Code also writes its own `skills/synced/` (claude.ai account skills) into the linked directory; `claude/.gitignore` hides it.
