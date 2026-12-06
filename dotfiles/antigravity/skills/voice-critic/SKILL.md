@@ -66,8 +66,15 @@ verbatim predecessor/VTT only when that check requires it. Never choose the newe
 extraction or infer a source solely from a similar filename.
 
 Resolve genre from that render's `.knobs.json` or equivalent run record before
-current `config/session_doc.yaml` (`paths.genre_file`). Record both rendered and
-current configuration, paths, SHA-256 digests, line counts, and character counts.
+current `config/session_doc.yaml` (`paths.genre_file`), after verifying sidecar
+freshness against the scene `.md` (CampaignGenerator #370). When `narration_sha256`
+matches the `.md` bytes, use `narration_genre_file`, `narration_genre_sha256`,
+and `narration_genre_lines`; if `narration_sha256` mismatches (or JSON is
+unreadable), report the sidecar as stale and fall back to config instead of
+trusting it. For legacy pre-#370 sidecars lacking `narration_sha256`, never
+certify freshness from `mtime` (treat an older-mtime sidecar as stale; otherwise
+label delivery as legacy/unverified). Record both rendered and current
+configuration, paths, SHA-256 digests, line counts, and character counts.
 Compare recorded digests with current contents; changed files are current guidance,
 not proof of what the narrator received. Legacy embedded `narration_genre` text is
 historical evidence. When it shows the rulebook was flattened (a multi-thousand-
