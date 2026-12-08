@@ -5,7 +5,7 @@ description: Run one or more campaign chapters through a requested range of the 
 
 # Batch chapters
 
-For Zoom meeting summaries with no usable recording or transcript, use the **Zoom notes and GM memory** route in `chapter-summarise`. This applies even when the user asks for an enhanced summary. Record this source cohort in the batch ledger.
+For Zoom meeting summaries with no usable recording or transcript, follow the **Zoom notes and GM memory** workflow in `~/.gemini/config/skills/_shared/batch-chapters/ZOOM-NOTES.md`. This applies even when the user asks for an enhanced summary. Record this source cohort in the batch ledger.
 
 Resolve the actual summary writer before generation. Use the user's selected frontier writer model (e.g., Opus on `claude-code`, Astra / `gpt-6.2-astra` on `codex-cli`, or an explicitly authorized frontier model). Never use Haiku or a small/lite model to draft, rewrite, expand, or delegate a session summary, including via a CLI default, batch worker, or fallback. If the selected large model is unavailable, report the blocker before changing models or providers.
 
@@ -20,11 +20,19 @@ This skill owns the *whole requested run*: inventory, stage order, review gates,
 
 ## Review routing and batch continuity
 
-Use Tailscale (`/tailscale-publish`, with `~/.gemini/config/skills/_shared/review-artifact/serve_review.py` for decision pages) for any set of more than three questions or approvals; handle sets of three or fewer in the current chat with the exact before and after text. Count the complete pending set before handoff, including follow-ups and setup questions. Do not split a larger set into small chat groups to avoid the threshold. Serve decision pages with the shared review kit (`--save local`) and read saved rulings before applying edits. Reuse explicit review routing and run choices already established in this conversation; ask only for missing or changed choices. An explicit user routing choice overrides this default.
+Use `/review-pages` for sets of more than three questions or approvals. Handle sets
+of three or fewer in chat with exact before and after text for each edit. Count
+all pending questions, including setup and follow-ups, before choosing the route.
+Honor the GM's explicit routing choice and reuse existing run decisions.
 
-When the batch opts into dual private delivery, use the shared `/review-pages` bundle service and verify the exact page on the LAN and Tailscale addresses. Give both verified URLs in the initial review handoff and identify either route that failed. Reuse one service and save state. Verify cross-route save and readback on a disposable review. When a paginated review accompanies a managed grounding merge, verify its frozen Git artifacts and saved decisions through the `/review-pages` Git replay gate before merging.
+The review-pages bundle service defaults to Tailscale and private LAN delivery
+with shared saves. Verify the exact page on both routes and give both verified
+URLs at handoff. If a route fails, name it and give the surviving verified URL.
+Verify cross-route saves with a disposable review. For a paginated review that
+accompanies a managed grounding merge, use the review-pages Git replay gate
+before merging.
 
-For large review queues, cap each page at 100 decision items and provide numbered pages with previous/next navigation and per-page saved progress. Keep Clef batches first when requested. Give each page its own review ID and validated decision file; aggregate coverage across pages without duplicating or dropping items. The page cap does not change the Tailscale routing threshold for the complete pending set. Small queues may keep separate Clef groups and individual cards on one page. Read `~/.gemini/config/skills/_shared/review-artifact/SERVING.md` for durable hosting, saved-state restoration, and mobile checks; current-phase navigation must not count completed history pages.
+For large review queues, cap each page at 100 decision items and provide numbered pages with previous/next navigation and per-page saved progress. Keep Clef batches first when requested. Give each page its own review ID and validated decision file; aggregate coverage across pages without duplicating or dropping items. Route by the complete pending set before paginating. Small queues may keep separate Clef groups and individual cards on one page. Read `~/.gemini/config/skills/_shared/review-artifact/SERVING.md` for durable hosting, saved-state restoration, and mobile checks; current-phase navigation must not count completed history pages.
 
 Keep a multi-chapter request in one run ledger and current conversation unless the user requests a separate conversation. Different transcript-provenance cohorts may need separate front-end queues or batch configs within that run; reunite them at the common stage boundary without skipping their prerequisites. Do not interpret "one batch" as permission to bypass attribution or review gates.
 
@@ -42,7 +50,7 @@ For transcript questions, follow the complete-utterance and merged-preview pass 
 
 Before moving forward, check the stage's own completion evidence:
 
-- Inputs came from the intended recording and prior reviewed artifact; the transcript and prep choices are recorded.
+- Inputs came from the intended recording and prior reviewed artifact, or from the approved Zoom-notes sources. The applicable source and prep choices are recorded.
 - Every review card has a saved ruling or a recorded chat ruling. Unmarked, unsaved, and Discuss items remain open until resolved. Preserve the original export when a later chat answer resolves it; record the exact question/option mapping, the GM's reply, and its scoped interpretation separately. A factual concern such as "is this the only summary?" needs a primary-source coverage check before re-asking the pending edit.
 - Approved edits landed in the named target files with exact counts. Tape corrections were regenerated and checked through the owning transcript skill. Earlier-stage carry-backs were applied only when the ruling covers those files.
 - The stage manifest records the sources, rulings, false positives, open items, and verification. Run the stage's quote and inline-quote checks where required; an automated flag needs manual VTT adjudication.

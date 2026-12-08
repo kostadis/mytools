@@ -5,49 +5,51 @@ description: Run one or more campaign chapters through a requested range of the 
 
 # Batch chapters
 
-For Zoom meeting summaries with no usable recording or transcript, use the **Zoom notes and GM memory** route in `chapter-summarise`. This applies even when the user asks for an enhanced summary. Record this source cohort in the batch ledger.
+For Zoom meeting summaries with no usable recording or transcript, follow the
+[Zoom notes and GM memory workflow](ZOOM-NOTES.md). This applies even when the
+user asks for an enhanced summary. Record this source cohort in the batch ledger.
 
 Resolve the actual summary writer before generation. Use Astra (gpt-6.2-astra) on Codex or Opus on Claude. Never use Haiku to draft, rewrite, expand, or delegate a session summary, including via a CLI default, batch worker, or fallback. If the selected large model is unavailable, report the blocker before changing models or providers.
 
-This skill owns the *whole requested run*: inventory, stage order, review gates, carry-forward, and a final completeness audit. It works for one chapter or several. Read [BATCH.md](BATCH.md) for the batch mechanics and `../review-artifact/CONTRACT.md` for review pages. The authoritative stage order is `~/src/CampaignGenerator/docs/design/SkillPipelineOrder.md`. Read each stage's `SKILL.md` before running it; that skill owns its method and output checks. Do not substitute this wrapper for a stage skill.
+This skill owns the *whole requested run*: inventory, stage order, review gates, carry-forward, and a final completeness audit. It works for one chapter or several. Read [BATCH.md](BATCH.md) for the batch mechanics and `~/.codex/skills/_shared/review-artifact/CONTRACT.md` for review pages. Read the campaign's `AGENTS.md` and any campaign guidance in `CLAUDE.md` for its canon chain, glossary rules and commit scope. The authoritative stage order is `~/src/CampaignGenerator/docs/design/SkillPipelineOrder.md`. Read each stage's `SKILL.md` before running it so it governs its method and output checks.
 
 ## Define the run
 
 1. Start from a fresh view of `origin/main`, inspect unmerged chapter work, and inventory each chapter's source media, transcript provenance and coverage, speaker labels, Stage 0 source, and existing outputs. Follow BATCH.md's media and cohort checks. Do not infer completion solely from a filename.
 2. Resolve the user's endpoint against the pipeline order. “Through X” includes every required preceding stage from the earliest missing one through X, in order. For an already completed stage, inspect its review decisions, applied edits, manifest, and verification before marking it complete. Treat optional stages as specified by the pipeline and the user's scope; record why an optional stage was run or skipped.
-3. Make a durable run ledger, with one row per chapter and stage. Record `NOT STARTED`, `RUNNING`, `AWAITING GM`, `COMPLETE`, `BLOCKED`, or `NOT APPLICABLE`, the input and output paths, the review decision file, verification result, and any carry-forward item. Update it after every stage. A `BLOCKED` chapter is explicit; it is never silently omitted from the batch.
-4. Show material input gaps and ask for decisions only where the existing session does not already authorize a choice. Preserve the selected model and prep set across every model-bearing consistency stage.
+3. Keep `LEDGER.md`, cohort `batch.json` configs and standing `RULINGS.md` together in durable scratch storage. Record one ledger row per chapter and stage with status (`NOT STARTED`, `RUNNING`, `AWAITING GM`, `COMPLETE`, `BLOCKED` or `NOT APPLICABLE`), inputs, outputs, decision file, verification and carry-forward. Record blocked chapters and their reasons, update the ledger after every stage and append standing rulings as the GM makes them.
+4. Show a table of input gaps and consequences, one row per chapter. Collect unresolved run-wide decisions together using BATCH.md's setup checklist, including single-source acceptance, prep with commit dates and which derivatives go stale if an existing summary is replaced. Keep unanswered decisions pending. Preserve the selected backend, model and prep set across consistency stages.
 
 ## Review routing and batch continuity
 
-Use Tailscale for any set of more than three questions or approvals; handle sets of
-three or fewer in the current chat. Count the complete pending set before handoff,
+Use `$review-pages` for any set of more than three questions or approvals. Handle
+sets of three or fewer in the current chat with the exact before and after text
+for each proposed edit. Count the complete pending set before handoff,
 including follow-ups and setup questions. Do not split a larger set into small chat
 groups to avoid the threshold. Serve decision pages with the shared review kit and read
 saved rulings before applying edits. Reuse explicit review routing and run choices
 already established in this conversation; ask only for missing or changed choices. An
 explicit user routing choice overrides this default.
 
-When the batch opts into dual private delivery, use the shared review-pages
-bundle service and verify the exact page on the LAN and Tailscale addresses.
-Give both verified URLs in the initial review handoff and identify either route
-that failed. Reuse one service and save state. Verify cross-route save and
-readback on a disposable review. When a paginated review accompanies a managed
+Follow `$review-pages` for delivery, which defaults to Tailscale and private LAN
+on one service with shared saves. Verify the exact page on both routes and give
+both verified URLs at handoff. If a route fails, name it and give the surviving
+verified URL. Verify cross-route saves with a disposable review. When a paginated review accompanies a managed
 grounding merge, verify its frozen Git artifacts and saved decisions through
 the review-pages Git replay gate before merging.
 
 For large review queues, cap each page at 100 decision items and provide numbered pages
 with previous/next navigation and per-page saved progress. Keep Clef batches first when
 requested. Give each page its own review ID and validated decision file; aggregate
-coverage across pages without duplicating or dropping items. The page cap does not
-change the Tailscale routing threshold for the complete pending set. Small queues may
+coverage across pages without duplicating or dropping items. Route by the complete
+pending set before paginating. Small queues may
 keep separate Clef groups and individual cards on one page. Read
-[SERVING.md](../review-artifact/SERVING.md) for durable hosting, saved-state restoration
+`~/.codex/skills/_shared/review-artifact/SERVING.md` for durable hosting, saved-state restoration
 and mobile checks; current-phase navigation must not count completed history pages.
 
 Keep a multi-chapter request in one run ledger and current conversation unless the user requests a separate conversation. Different transcript-provenance cohorts may need separate front-end queues or batch configs within that run; reunite them at the common stage boundary without skipping their prerequisites. Do not interpret “one batch” as permission to bypass attribution or review gates.
 
-Record the selected generation backend, model and reasoning effort separately from where the conversation runs. “Use this conversation” does not change the model or backend. If “send to ChatGPT” is ambiguous, resolve the destination before transferring anything to another conversation or changing providers; continue independent inventory work meanwhile.
+Record the selected generation backend, model and reasoning effort separately from where the conversation runs. “Use this conversation” preserves the existing model and backend. Resolve ambiguous requests to transfer work to another conversation or provider before transferring it. Continue independent inventory work meanwhile.
 
 ## Execute every stage through the endpoint
 
@@ -62,19 +64,19 @@ hashes and resume the unfinished checks rather than applying again.
 
 Keep saved GM decisions separate from agent dispositions. An earlier agent’s `false_positive`, ignore, or benign assessment is a hypothesis to recheck against the primary evidence, not a GM ruling. Disclose an earlier dismissal when correcting its interpretation; reserve a prior-ruling conflict for an actual saved GM choice. If a correction needs an upstream carry-back, prepare the exact file, before/after text and counts before handoff, and make the approval scope explicit for every file.
 
-For review cards about uncertain recorded words, include a short inline original-audio player when the matching recording is available. Reuse the preferred [audio-evidence layout](../review-artifact/AUDIO.md), keeping the exact edit, transcript/ASR readings, and keep-verbatim option beside it.
+For review cards about uncertain recorded words, include a short inline original-audio player when the matching recording is available. Use `~/.codex/skills/_shared/review-artifact/AUDIO.md`, keeping the exact edit, transcript/ASR readings, and keep-verbatim option beside it.
 
-For transcript questions, follow the [complete-utterance and merged-preview pass](../../vtt-spell-pass/SKILL.md#phase-27--complete-utterance-coverage-and-merged-previews). A correct isolated word pair must not hide other garbled words in the same passage; carry prior approvals forward and expose only genuinely unresolved new repairs.
+For transcript questions, follow Phase 2.7 of `~/.codex/skills/vtt-spell-pass/SKILL.md` for complete-utterance coverage and merged previews. Carry prior approvals forward and expose only genuinely unresolved repairs.
 
 Before moving forward, check the stage's own completion evidence:
 
-- Inputs came from the intended recording and prior reviewed artifact; the transcript and prep choices are recorded.
+- Inputs came from the intended recording and prior reviewed artifact, or from the approved Zoom-notes sources. The applicable source and prep choices are recorded.
 - Every review card has a saved ruling or a recorded chat ruling. Unmarked, unsaved, and
   Discuss items remain open until resolved. Preserve the original export when a later
   chat answer resolves it; record the exact question/option mapping, the GM's reply and
   its scoped interpretation separately. A factual concern such as “is this the only
   summary?” needs a primary-source coverage check before re-asking the pending edit.
-- Approved edits landed in the named target files with exact counts. Tape corrections were regenerated and checked through the owning transcript skill. Earlier-stage carry-backs were applied only when the ruling covers those files.
+- Approved edits landed in their origin files with exact counts. Regenerate derived copies with their owning tools. Tape corrections go through the owning transcript skill. For bulk carry-forward fixes, follow BATCH.md's `batch.py apply-edits` procedure and use the exact approved scope.
 - The stage manifest records the sources, rulings, false positives, open items, and verification. Run the stage's quote and inline-quote checks where required; an automated flag needs manual VTT adjudication.
 - Search the next generated artifact for ruled wording that may have been reintroduced. Resolve conflicts against the earlier ruling before advancing.
 

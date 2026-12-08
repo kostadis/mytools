@@ -24,16 +24,9 @@ Resolve the actual summary writer before generation. Use Astra (gpt-6.2-astra) o
 
 ## Zoom notes and GM memory
 
-Use this route when a chapter has Zoom meeting summaries but no usable recording or transcript. Deliver the session’s normal `session-summary.md`. Preserve an existing draft before replacement. The chapter-prose-only spec, prose directory layout and compression target below apply to the chapter-prose route.
-
-Resolve the campaign root as `CAMPAIGN`. Supply the Zoom exports, glossary and stat blocks as named inputs. For continuity, run
-`python3 ~/.claude/skills/_shared/corpus/corpus_files.py prep summaries --campaign-dir "$CAMPAIGN"`. Pick relevant prep and the previous played chapter only from the respective results. If the helper refuses or the required paths are absent, stop and report it. Do not substitute a filesystem search.
-
-1. Inventory every named Zoom export, identify the primary account and compare the others for unique details and speaker-labelled Q&A. Preserve the originals. Apply the campaign spell glossary to cleaned copies of **each** export, review uncertain names with the GM, and use confirmed GM/character labels in the deliverable.
-2. Read the relevant session prep, stat blocks and previous played chapter. Use them for identities, allegiances, action names and continuity. Establish events and outcomes from the Zoom accounts and explicit GM memory. Flag consequential conflicts. Treat duplicated Zoom text as one account and proposed prep dialogue as unplayed unless independently confirmed.
-3. Agree on topic boundaries, order and attribution with the GM before rendering. Reuse existing decisions and apply later corrections in order. Give the writer the approved sources, rulings and relevant prep directly. An earlier generated draft is never independent evidence.
-4. Draft with the large-model rule above. Preserve substantive details, causal order, who did what, casualties, rewards and recipients, faction decisions, obligations and unresolved leads. Keep the source’s reported Q&A in its corresponding scenes, once per exchange. Label it as Zoom-reported, preserve wording and order, and visibly mark direct-address substitutions. Use only GM and character names in the summary.
-5. Audit each source topic for omissions and each claim for support. Compare every dialogue line with the cleaned exports after the approved speaker mapping. Verify scene structure, applied rulings and absence of player names. Record coverage and any unresolved conflicts in the batch ledger. VTT timing, speaker and tape-quote checks are inapplicable. Present the result for GM review before downstream use.
+For Zoom meeting summaries without a usable recording or transcript, follow the
+[shared Zoom-notes workflow](../_shared/batch-chapters/ZOOM-NOTES.md), then
+present the result for GM review. The rest of this skill covers chapter prose.
 
 ## Read this first: when NOT to run
 

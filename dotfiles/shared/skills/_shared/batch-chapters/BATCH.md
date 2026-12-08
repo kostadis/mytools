@@ -96,15 +96,21 @@ were asked for may not be the next one due.
      cues (one shared microphone) each change the attribution path.
    - **Stage 0 source.** Record each chapter's filename. A chapter with none has
      nothing for `enhance_summary` to render from.
-3. **Split the batch into cohorts by path, and set the odd ones out aside.**
+3. **Split the batch into cohorts by source and pipeline path.**
    One cohort config runs one path; several cohort configs can share the run ledger. A
    different valid attribution route is a separate cohort, not automatically blocked.
    List genuinely missing inputs or rulings under `"blocked": [{"dir": …, "reason":
    …}]`. `batch.py` ignores `blocked`, so retain those chapters and their next actions
    in the ledger and handoff. Reunite ready cohorts at the common stage boundary.
+   When Zoom meeting notes are the usable session record and there is no
+   usable recording or transcript, follow [Zoom notes and GM memory](ZOOM-NOTES.md)
+   even for an enhanced-summary request. Record the reviewed summary and source
+   coverage in the ledger. Mark tape-dependent steps `NOT APPLICABLE` with the
+   reason, and evaluate later steps against their own prerequisites.
 4. **Show the GM the gaps first, then ask.** Give a table with one row per
-   chapter, what it has and what it lacks, plus what each gap costs. Then
-   collect every run-wide decision in **one** question set:
+   chapter, what it has and what it lacks, plus what each gap costs. Reuse
+   decisions already recorded for this run and collect the unresolved ones
+   in **one** question set:
    - scope: which stages
    - model
    - what happens to each blocked chapter
@@ -130,6 +136,10 @@ were asked for may not be the next one due.
 
 ## Which stages the loop covers
 
+- **Zoom-notes summaries** use the source audit and GM review in
+  [ZOOM-NOTES.md](ZOOM-NOTES.md). For any applicable downstream review, give
+  reviewers the cleaned Zoom sources and GM rulings as the session evidence.
+  Use stage briefs and verification steps only where their required inputs exist.
 - **Stages whose output is edits to a document** use the whole loop below,
   including `batch.py validate/apply/manifest`. These are Stage 0, enhancement
   review, Stage 1 and remove-recap.
@@ -153,10 +163,10 @@ were asked for may not be the next one due.
 1. deterministic run   the stage's CLI, one process per chapter (check_consistency, enhance_summary, …)
 2. agent per chapter   adjudicate from a brief → findings + items + page. No handoff, no campaign edits.
 3. validate            batch.py validate — counts, card↔item ids, builds review_<stage>.html
-4. hand off            publish the review index over Tailscale when >3 questions; max100 items/page
+4. hand off            use review-pages when >3 pending questions; max 100 items/page
 5. STOP                wait for the GM to return saved decisions JSON
 6. read back           validate each page export, merge coverage → batch.py read
-7. re-ask              missing exports, unmarked cards and discuss notes → Tailscale if >3
+7. re-ask              missing exports, unmarked cards and Discuss notes → review-pages if >3
 8. apply               batch.py apply --rulings chat_rulings.json   (all-or-nothing)
 9. manifest            batch.py manifest → paste the Rulings section into the stage's manifest
 10. verify + commit    the stage's own checks (quote verifier, …); one commit per stage, one campaign
@@ -164,8 +174,9 @@ were asked for may not be the next one due.
 
 ## Review pages — at most 100 decisions each
 
-Count the pending set across the entire stage. More than three questions go
-through Tailscale; the page cap does not change that threshold. Split larger
+Count the pending set across the entire stage. Use the `review-pages` skill
+above three questions, honoring the GM's explicit routing choice. Follow its
+serving profile and verification for Tailscale and private LAN delivery. Split larger
 queues into numbered pages of at most 100 decision items, with an index,
 previous/next navigation and per-page saved progress. Restore saved rulings
 when revisiting a page. Keep Clef batches first when requested; a score-group
@@ -227,7 +238,7 @@ The briefs that worked are archived beside this file as `briefs/stage0.md`,
 campaign-specific facts in the agent prompt: players, attendance, standing
 rulings, prep paths. A fact an agent cannot see is a fact it will contradict.
 
-**Keep the cycle's standing rulings in one file** (`$TMP/RULINGS_<batch>.md`)
+**Keep the cycle's standing rulings in one file** (`RULINGS.md` beside the ledger)
 and point every agent at it. Append each ruling the moment the GM makes it.
 Rulings pile up fast across stages: a name settled in the spell pass, an
 attendance fact from speaker review, a Stage 0 reversal. When they are retyped
@@ -335,9 +346,10 @@ Every item below reached a GM approval on the 2026-09-28 batch:
 
 ## Steps 6–8 — reading back without rubber-stamping
 
-- Prefer `<skills>/_shared/review-artifact/serve_review.py` when this machine is
-  reachable over Tailscale (see `SERVING.md` beside it). Its **Save to VM** button validates and atomically writes the JSON
-  to the configured `--out` path. If the page is opened directly, **Save
+- Use `review-pages` to serve and read back hosted bundles, then map the
+  validated page rulings back to their chapter queues for `batch.py read`.
+  Hosted **Save to VM** writes the ruling to the shared decisions destination.
+  If the page is opened directly, **Save
   output** downloads a JSON export; put it in the same review directory as the
   page, using the page's requested output name: `decisions_<stage>.json`, or
   `decisions.json` for a plain-name front-end review. A pasted **Copy output**
@@ -383,7 +395,7 @@ Every item below reached a GM approval on the 2026-09-28 batch:
   question: nothing is applied until the GM picks an option. On Chapter 58 a
   blank Discuss on "No, Cannibus." (Zoom: "No cap.") came back as "No,
   cambions." from the GM's previous line, and the GM chose it.
-- Route everything left open by the complete pending count: Tailscale for more
+- Route everything left open by the complete pending count: `review-pages` for more
   than three, chat for three or fewer unless the GM explicitly chooses otherwise.
   Include unmarked cards, Discuss notes and unsaved pages. Record each answer in `chat_rulings.json` **with the GM's own words**
   in `said`. A discuss note that resolves to new wording carries that wording
@@ -402,7 +414,7 @@ Every item below reached a GM approval on the 2026-09-28 batch:
 
 Use chat only when the complete pending set is three questions or fewer,
 unless the user explicitly chooses another route. More than three questions
-use Tailscale, with at most 100 items per page. Build the item files even for
+use `review-pages`, with at most 100 items per page. Build the item files even for
 chat rulings, record the exact before/after and the GM's words, and account for
 every card. `batch.py apply` accepts a chapter whose page was never handed
 off when chat rulings cover every card; the manifest records "ruled in chat".
