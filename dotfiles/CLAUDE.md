@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repo is
 
-Personal dotfiles for Claude Code, plus Codex ports of selected campaign skills. The `claude/` directory is the source of truth for Claude-only configuration — individual paths under `~/.claude/` are symlinks pointing into `claude/` here, so every edit is automatically git-tracked. Skills with Codex ports also have a second runtime adapter under `codex/skills/`; run `./check-skill-sync.sh` after changing shared implementation files. There is no build step; changes take effect the next time the relevant harness loads the config or skill.
+Personal dotfiles for Claude Code, Codex, and Antigravity. Canonical harness-neutral skills (including `SKILL.md` for migrated skills — piloted by `no-mech` and `review-pages`) and shared implementation files live once under `shared/skills/` and are symlinked into `claude/skills/`, `codex/skills/`, and `antigravity/skills/`. Each harness's global rules (`claude/CLAUDE.md`, `codex/AGENTS.md`, `antigravity/AGENTS.md`) provide a `## Harness Runtime Mapping` translating `$SKILL_ROOT`, capability verbs, review transport, and model tiers once per harness. Run `./check-skill-sync.sh` after changing shared files or skills — it validates canonical links, skill classification, and the harness-leakage linter on `shared/skills/`. There is no build step; changes take effect the next time the relevant harness loads the config or skill.
 
 **A fresh checkout does nothing on its own — the links are made per machine by `claude-links.sh`.** Run `./claude-links.sh` to check (read-only, exit 1 on drift) and `./claude-links.sh --apply` to create or repair the links; it never overwrites a real file or directory. Run it once on every machine, and again after any `git pull` that changes the link set below. A machine where `~/.claude/skills` is a real directory is silently running a different config from the one in git, and the failure is quiet: a skill that isn't linked is simply invisible.
 
@@ -24,11 +24,12 @@ The link set — this is what "symmetric across machines" means, and it is what 
 
 Codex uses a different link shape. `~/.codex/skills/` stays a real directory so
 Codex system skills and independently installed personal skills can coexist.
-Every immediate directory under `codex/skills/` is repository-owned and should
-be an individual symlink at `~/.codex/skills/<name>`. Run `./codex-links.sh` to
-check that set and `./codex-links.sh --apply` to create missing links or repair
-wrong symlinks. It leaves extra live skills alone and refuses to overwrite a
-real file or directory.
+Every immediate directory (or directory symlink to `shared/skills/<name>`) under
+`codex/skills/` is repository-owned and should be an individual symlink at
+`~/.codex/skills/<name>`. `codex/AGENTS.md` is likewise linked to
+`~/.codex/AGENTS.md`. Run `./codex-links.sh` to check that set and
+`./codex-links.sh --apply` to create missing links or repair wrong symlinks. It
+leaves extra live skills alone and refuses to overwrite a real file or directory.
 
 Antigravity global customizations live under `~/.gemini/config/` (built-in
 skills stay separate under `~/.gemini/antigravity-cli/builtin/`). Run

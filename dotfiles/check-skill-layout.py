@@ -1,13 +1,47 @@
 #!/usr/bin/env python3
-"""Validate canonical shared skills and intentional runtime adapters."""
+"""Validate canonical shared skills, intentional runtime adapters, and harness-leakage rules."""
 
 from __future__ import annotations
 
 import argparse
 import itertools
 import json
+import re
 import sys
 from pathlib import Path
+
+ALLOWED_FRONTMATTER_KEYS = {"name", "description"}
+
+LEAKAGE_RULES: list[tuple[str, re.Pattern[str]]] = [
+    (
+        "harness_path",
+        re.compile(r"~/\.(?:claude|codex|gemini/config)/skills|/home/kroussos"),
+    ),
+    (
+        "vendor_tool",
+        re.compile(
+            r"\b(?:AskUserQuestion|TaskCreate|TaskUpdate|SubagentStop|EnterPlanMode|"
+            r"ExitPlanMode|apply_patch|request_user_input|update_plan|ask_question|"
+            r"edit_file|write_file|read_file|run_command|invoke_subagent|update_steps)\b"
+        ),
+    ),
+    (
+        "port_boilerplate",
+        re.compile(
+            r"^## (?:Codex|Antigravity|Claude Code) (?:Compatibility|specifics)\b|"
+            r"This is the (?:Codex|Antigravity) port",
+            re.M,
+        ),
+    ),
+    (
+        "vendor_model_flag",
+        re.compile(r"--model\s+(?:haiku|sonnet|opus|gpt-5[\w.-]*)\b", re.I),
+    ),
+    (
+        "artifact_batch_review",
+        re.compile(r"--save\s+artifact\b|claude\.ai\s+Artifact\b", re.I),
+    ),
+]
 
 
 def files_below(root: Path):
@@ -25,6 +59,71 @@ def link_level(path: Path, side_root: Path) -> bool:
             return True
         node = node.parent
     return False
+
+
+def parse_frontmatter_keys(text: str) -> list[str] | None:
+    """Return top-level YAML frontmatter keys, or None if no frontmatter block exists."""
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return None
+    keys: list[str] = []
+    for line in lines[1:]:
+        if line.strip() == "---":
+            return keys
+        if not line or line[0].isspace() or line.startswith("#"):
+            continue
+        if ":" in line:
+            keys.append(line.split(":", 1)[0].strip())
+    return None
+
+
+def lint_shared_markdown(shared: Path, allowlist: object) -> list[str]:
+    """Check canonical Markdown files under shared/skills/ for harness leakage."""
+    errors: list[str] = []
+    if not isinstance(allowlist, dict):
+        return ["INVALID leakage_allowlist in skill-layout.json: expected JSON object"]
+
+    valid_allowlist: set[str] = set()
+    for rel_str, reason in sorted(allowlist.items()):
+        if not isinstance(reason, str) or not reason.strip():
+            errors.append(
+                f"INVALID leakage_allowlist entry (missing reason): {rel_str}"
+            )
+        target = shared / rel_str
+        if not target.is_file():
+            errors.append(
+                f"STALE leakage_allowlist entry (file not found under shared/skills): {rel_str}"
+            )
+            continue
+        valid_allowlist.add(rel_str)
+
+    for md in sorted(shared.rglob("*.md")):
+        if "__pycache__" in md.parts or ".pytest_cache" in md.parts:
+            continue
+        rel_str = md.relative_to(shared).as_posix()
+        if rel_str in valid_allowlist:
+            continue
+        text = md.read_text(encoding="utf-8")
+
+        if len(md.relative_to(shared).parts) == 2 and md.name == "SKILL.md":
+            keys = parse_frontmatter_keys(text)
+            if keys is None:
+                errors.append(f"LEAKAGE [{rel_str}] missing YAML frontmatter")
+            else:
+                disallowed = [k for k in keys if k not in ALLOWED_FRONTMATTER_KEYS]
+                for key in disallowed:
+                    errors.append(
+                        f"LEAKAGE [{rel_str}] disallowed frontmatter key: {key}"
+                    )
+
+        for rule_name, pattern in LEAKAGE_RULES:
+            for match in pattern.finditer(text):
+                line_no = text[: match.start()].count("\n") + 1
+                errors.append(
+                    f"LEAKAGE [{rel_str}:{line_no}] {rule_name}: {match.group(0)!r}"
+                )
+
+    return errors
 
 
 def main() -> int:
@@ -46,6 +145,26 @@ def main() -> int:
         sides.append(("antigravity", antigravity))
     side_map = dict(sides)
 
+    adapters = manifest["intentional_adapters"]
+    paired = set(adapters["paired"])
+    declared_adapters = set(paired)
+    exclusive_keys = [
+        ("claude_only", {"claude"}),
+        ("codex_only", {"codex"}),
+        ("antigravity_only", {"antigravity"}),
+        ("claude_antigravity", {"claude", "antigravity"}),
+        ("codex_antigravity", {"codex", "antigravity"}),
+    ]
+    adapter_sides: dict[str, set[str]] = {}
+    for rel_text in paired:
+        adapter_sides.setdefault(rel_text, set()).update(side_map)
+    for key, expected_sides in exclusive_keys:
+        if not expected_sides.issubset(side_map):
+            continue
+        for rel_text in adapters.get(key, []):
+            declared_adapters.add(rel_text)
+            adapter_sides.setdefault(rel_text, set()).update(expected_sides)
+
     declared = set(manifest["shared_skills"])
     present = {path.name for path in shared.iterdir() if path.is_dir()}
     for name in sorted(declared - present):
@@ -58,7 +177,10 @@ def main() -> int:
         for canonical in files_below(shared / skill):
             shared_files += 1
             rel = canonical.relative_to(shared)
+            rel_posix = rel.as_posix()
             for side_name, side_root in sides:
+                if side_name in adapter_sides.get(rel_posix, set()):
+                    continue
                 runtime = side_root / rel
                 if not link_level(runtime, side_root):
                     state = "missing" if not runtime.exists() else "copied, not linked"
@@ -72,27 +194,16 @@ def main() -> int:
                 if target != canonical.resolve():
                     errors.append(f"{side_name.upper()} wrong link: {rel} -> {target}")
 
-    adapters = manifest["intentional_adapters"]
-    paired = set(adapters["paired"])
-    declared_adapters = set(paired)
     for rel_text in sorted(paired):
         rel = Path(rel_text)
         for side_name, side_root in sides:
             if not (side_root / rel).exists():
                 errors.append(f"MISSING {side_name.capitalize()} adapter: {rel}")
 
-    exclusive_keys = [
-        ("claude_only", {"claude"}),
-        ("codex_only", {"codex"}),
-        ("antigravity_only", {"antigravity"}),
-        ("claude_antigravity", {"claude", "antigravity"}),
-        ("codex_antigravity", {"codex", "antigravity"}),
-    ]
     for key, expected_sides in exclusive_keys:
         if not expected_sides.issubset(side_map):
             continue
         for rel_text in adapters.get(key, []):
-            declared_adapters.add(rel_text)
             rel = Path(rel_text)
             for side_name, side_root in sides:
                 exists = (side_root / rel).exists()
@@ -118,6 +229,8 @@ def main() -> int:
                     f"DUPLICATED neutral file outside shared tree ({left_name}/{right_name}): {rel}"
                 )
 
+    errors.extend(lint_shared_markdown(shared, manifest.get("leakage_allowlist", {})))
+
     compatibility = json.loads(
         (root / "skill-compatibility.json").read_text(encoding="utf-8")
     )["skills"]
@@ -132,7 +245,7 @@ def main() -> int:
         errors.append(f"UNCLASSIFIED authored Claude skill: {name}")
     for name in sorted(classified - authored):
         errors.append(f"STALE compatibility entry: {name}")
-    valid_statuses = {"ported", "claude-only", "candidate"}
+    valid_statuses = {"shared", "ported", "claude-only", "candidate"}
     for entry in compatibility:
         name = entry.get("name", "<missing>")
         status = entry.get("status")
@@ -142,21 +255,58 @@ def main() -> int:
             errors.append(f"MISSING compatibility reason: {name}")
         if status == "candidate" and not entry.get("missing_codex_equivalent"):
             errors.append(f"MISSING Codex gap for candidate: {name}")
+
+        if status == "shared":
+            canonical_skill = shared / name / "SKILL.md"
+            if name not in declared or not canonical_skill.is_file():
+                errors.append(f"SHARED skill missing canonical SKILL.md: {name}")
+            if f"{name}/SKILL.md" in paired:
+                errors.append(
+                    f"SHARED skill must not be listed in intentional_adapters.paired: {name}/SKILL.md"
+                )
+            elif canonical_skill.is_file():
+                for side_name, side_root in sides:
+                    runtime = side_root / name / "SKILL.md"
+                    if not link_level(runtime, side_root):
+                        errors.append(
+                            f"SHARED skill {name}/SKILL.md is not linked on {side_name}"
+                        )
+                    else:
+                        try:
+                            resolved = runtime.resolve(strict=True)
+                        except FileNotFoundError:
+                            errors.append(
+                                f"SHARED skill {name}/SKILL.md is broken on {side_name}"
+                            )
+                        else:
+                            if resolved != canonical_skill.resolve():
+                                errors.append(
+                                    f"SHARED skill {name}/SKILL.md points to wrong target on {side_name}: {resolved}"
+                                )
+
         has_codex_port = (codex / name / "SKILL.md").is_file()
-        if status == "ported" and not has_codex_port:
-            errors.append(f"PORTED skill has no Codex adapter: {name}")
-        if status != "ported" and has_codex_port:
-            errors.append(f"Codex adapter is not classified ported: {name}")
+        if status == "ported":
+            if not has_codex_port:
+                errors.append(f"PORTED skill has no Codex adapter: {name}")
+            if f"{name}/SKILL.md" not in paired:
+                errors.append(
+                    f"PORTED skill must be declared in intentional_adapters.paired "
+                    f"(or classified shared): {name}/SKILL.md"
+                )
+        if status not in {"ported", "shared"} and has_codex_port:
+            errors.append(f"Codex adapter is not classified ported/shared: {name}")
         if has_antigravity:
             has_agy_port = (antigravity / name / "SKILL.md").is_file()
             if status == "ported" and not has_agy_port:
                 errors.append(f"PORTED skill has no Antigravity adapter: {name}")
             if (
-                status != "ported"
+                status not in {"ported", "shared"}
                 and has_agy_port
                 and f"{name}/SKILL.md" not in declared_adapters
             ):
-                errors.append(f"Antigravity adapter is not classified ported: {name}")
+                errors.append(
+                    f"Antigravity adapter is not classified ported/shared: {name}"
+                )
 
     if errors:
         print("skill layout is invalid:", file=sys.stderr)

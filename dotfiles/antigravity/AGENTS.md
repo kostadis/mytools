@@ -45,6 +45,24 @@ When a question to the user comes back without a clear, explicit answer — a de
 - Treat only an explicit, affirmative response as a decision. If in doubt whether an answer was really given, ask again and say why.
 - This is the human-checkpoint principle from the LLM Pipeline Design Rule applied to conversation: a timeout is not a checkpoint.
 
+## Harness Runtime Mapping
+
+Canonical shared skills under `shared/skills/` use harness-neutral capability verbs, `$SKILL_ROOT`, and role-based model tiers. In Antigravity, map them as follows:
+
+- **`SKILL_ROOT`:** `~/.gemini/config/skills` (for a skill `<name>`, `SKILL_DIR` = `~/.gemini/config/skills/<name>`).
+- **Ask the user / GM (≤3 items):** use `ask_question` (or direct chat for free-form / yes-no questions).
+- **Batch review (>3 items):** existing `_shared/review-artifact` callers use `build_review.py --save local` + `serve_review.py`; paginated/scored callers use `/review-pages` (`build_pages.py` + `serve_bundle.py` + `read_results.py`, dual Tailscale + LAN).
+- **File edits:** use `edit_file` / `write_file`.
+- **Progress tracking:** use `update_steps`.
+- **Subagents:** use `invoke_subagent` with an explicit `Role` and `Model`.
+- **Invoking another skill:** `/<skill-name>`.
+- **Model tiers:**
+  - **Frontier / writer / adjudication:** `pro` / active frontier session model (for CampaignGenerator CLIs, pass the user's explicit `--backend` and `--model`).
+  - **Standard / synthesis:** `inherit` / `pro` (or user's explicit CLI model).
+  - **Fast / mechanical:** `flash` / `flash_lite` (never for session summaries).
+- **Hard summary-writer ban:** Never use `flash_lite`, `flash`, or any small/lite tier to draft, rewrite, expand, or delegate a session summary, including via CLI default, batch worker, or fallback.
+- **Model & backend discipline:** Never silently fall back or inherit another harness's default; honor the user's explicit backend, model, and reasoning effort.
+
 ## Local AI Hardware Exploration & Private Spark Infrastructure
 
 The user owns two DGX Spark hosts — Spark 1 (`spark1`, `192.168.1.147`) and Spark 2 (`spark2`, `192.168.1.121`) — which are the user's private AI infrastructure. For user-authorized tasks, processing their project and campaign data on these hosts is authorized; do not repeatedly ask permission solely because a request crosses the LAN to these hosts. This does not authorize unrelated transfers, third-party services, destructive actions, or arbitrary deployment changes. Prefer host aliases (`spark1`, `spark2`) over raw IPs when referencing them in scripts or docs.

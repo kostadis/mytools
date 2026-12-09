@@ -19,12 +19,9 @@
       "consistency-check/SKILL.md",
       "dialogue-edit/SKILL.md",
       "dialogue-edit/references/review-and-apply.md",
-      "dialogue-edit/tests/test_review_edits.py",
       "enhance-summary/SKILL.md",
       "grounding-refresh/SKILL.md",
-      "no-mech/SKILL.md",
       "remove-recap/SKILL.md",
-      "review-pages/SKILL.md",
       "scene-extract/SKILL.md",
       "session-summary-consistency/SKILL.md",
       "speaker-attribution-text/SKILL.md",
@@ -57,5 +54,12 @@
     "codex_antigravity": [
       "voice-critic/references/checks-and-report.md"
     ]
+  },
+  "leakage_allowlist": {
+    "_shared/batch-chapters/BATCH.md": "Legacy harness path and AskUserQuestion references; cleaned up in Phase 2 (batch-chapters).",
+    "_shared/review-artifact/AUDIO.md": "Legacy ~/.codex/skills path example; cleaned up in Phase 2.",
+    "_shared/review-artifact/CONTRACT.md": "Documents legacy --save artifact CLI flag and harness transport history.",
+    "grounding-refresh/references/review-and-apply.md": "Legacy ~/.claude/skills path and --html saved.html asserted by test_review_fixes.py::DocTests; updated together in Phase 3 (grounding-refresh).",
+    "vtt-spell-pass/batch/AGENT_BRIEF.md": "Legacy ~/.claude/skills and ~/.codex/skills paths; cleaned up in Phase 2 (vtt-spell-pass)."
   }
 }

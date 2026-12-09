@@ -18,8 +18,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pytest
+        run: python3 -m pip install pytest
       - name: Verify canonical skill layout
         run: bash dotfiles/check-skill-sync.sh
+      - name: Run dotfiles unit tests
+        run: python3 -m pytest dotfiles/tests -q
       - name: Test Codex link management
         run: bash dotfiles/tests/test-codex-links.sh
       - name: Test Antigravity link management
