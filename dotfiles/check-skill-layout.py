@@ -35,11 +35,19 @@ LEAKAGE_RULES: list[tuple[str, re.Pattern[str]]] = [
     ),
     (
         "vendor_model_flag",
-        re.compile(r"--model\s+(?:haiku|sonnet|opus|gpt-5[\w.-]*)\b", re.I),
+        re.compile(
+            r"--model(?:\s+|=)(?:(?:claude-)?(?:haiku|sonnet|opus)[\w.-]*|"
+            r"gpt-[456][\w.-]*|flash(?:_lite)?)\b",
+            re.I,
+        ),
     ),
     (
         "artifact_batch_review",
-        re.compile(r"--save\s+artifact\b|claude\.ai\s+Artifact\b", re.I),
+        re.compile(
+            r"--save(?:\s+|=)artifact\b|claude(?:\.ai)?\s+Artifact\b|"
+            r"`Artifact`\s+tool|\bartifact-changed\b",
+            re.I,
+        ),
     ),
 ]
 
@@ -77,51 +85,74 @@ def parse_frontmatter_keys(text: str) -> list[str] | None:
     return None
 
 
+def lint_markdown_file(md: Path, shared: Path) -> list[str]:
+    """Lint a single Markdown file under shared/skills/ for harness leakage."""
+    errors: list[str] = []
+    rel = md.relative_to(shared)
+    rel_str = rel.as_posix()
+    text = md.read_text(encoding="utf-8")
+
+    if len(rel.parts) == 2 and md.name == "SKILL.md":
+        keys = parse_frontmatter_keys(text)
+        if keys is None:
+            errors.append(f"LEAKAGE [{rel_str}] missing YAML frontmatter")
+        else:
+            key_set = set(keys)
+            for req in sorted(ALLOWED_FRONTMATTER_KEYS - key_set):
+                errors.append(
+                    f"LEAKAGE [{rel_str}] missing required frontmatter key: {req}"
+                )
+            for key in keys:
+                if key not in ALLOWED_FRONTMATTER_KEYS:
+                    errors.append(
+                        f"LEAKAGE [{rel_str}] disallowed frontmatter key: {key}"
+                    )
+
+    for rule_name, pattern in LEAKAGE_RULES:
+        for match in pattern.finditer(text):
+            line_no = text[: match.start()].count("\n") + 1
+            errors.append(
+                f"LEAKAGE [{rel_str}:{line_no}] {rule_name}: {match.group(0)!r}"
+            )
+    return errors
+
+
 def lint_shared_markdown(shared: Path, allowlist: object) -> list[str]:
     """Check canonical Markdown files under shared/skills/ for harness leakage."""
     errors: list[str] = []
     if not isinstance(allowlist, dict):
         return ["INVALID leakage_allowlist in skill-layout.json: expected JSON object"]
 
+    shared_resolved = shared.resolve()
     valid_allowlist: set[str] = set()
     for rel_str, reason in sorted(allowlist.items()):
-        if not isinstance(reason, str) or not reason.strip():
+        has_reason = isinstance(reason, str) and bool(reason.strip())
+        if not has_reason:
             errors.append(
                 f"INVALID leakage_allowlist entry (missing reason): {rel_str}"
             )
-        target = shared / rel_str
-        if not target.is_file():
+        target = (shared / rel_str).resolve()
+        if not target.is_relative_to(shared_resolved) or not target.is_file():
             errors.append(
                 f"STALE leakage_allowlist entry (file not found under shared/skills): {rel_str}"
             )
             continue
-        valid_allowlist.add(rel_str)
+        if not has_reason:
+            continue
+        if not lint_markdown_file(target, shared_resolved):
+            errors.append(
+                f"CLEAN leakage_allowlist entry (remove it — file has no leaks): {rel_str}"
+            )
+            continue
+        valid_allowlist.add(target.relative_to(shared_resolved).as_posix())
 
-    for md in sorted(shared.rglob("*.md")):
+    for md in sorted(shared_resolved.rglob("*.md")):
         if "__pycache__" in md.parts or ".pytest_cache" in md.parts:
             continue
-        rel_str = md.relative_to(shared).as_posix()
+        rel_str = md.relative_to(shared_resolved).as_posix()
         if rel_str in valid_allowlist:
             continue
-        text = md.read_text(encoding="utf-8")
-
-        if len(md.relative_to(shared).parts) == 2 and md.name == "SKILL.md":
-            keys = parse_frontmatter_keys(text)
-            if keys is None:
-                errors.append(f"LEAKAGE [{rel_str}] missing YAML frontmatter")
-            else:
-                disallowed = [k for k in keys if k not in ALLOWED_FRONTMATTER_KEYS]
-                for key in disallowed:
-                    errors.append(
-                        f"LEAKAGE [{rel_str}] disallowed frontmatter key: {key}"
-                    )
-
-        for rule_name, pattern in LEAKAGE_RULES:
-            for match in pattern.finditer(text):
-                line_no = text[: match.start()].count("\n") + 1
-                errors.append(
-                    f"LEAKAGE [{rel_str}:{line_no}] {rule_name}: {match.group(0)!r}"
-                )
+        errors.extend(lint_markdown_file(md, shared_resolved))
 
     return errors
 

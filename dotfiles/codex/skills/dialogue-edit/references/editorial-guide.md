@@ -1,1 +1,0 @@
-../../../../shared/skills/dialogue-edit/references/editorial-guide.md

@@ -1,1 +1,0 @@
-../../../shared/skills/vtt-spell-pass/find_unknowns.py

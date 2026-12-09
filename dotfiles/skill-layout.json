@@ -1,7 +1,10 @@
 {
   "shared_skills": [
     "_shared",
+    "batch-chapters",
+    "campaign-prep",
     "dialogue-edit",
+    "enhance-summary",
     "grounding-refresh",
     "no-mech",
     "remove-recap",
@@ -15,27 +18,17 @@
   ],
   "intentional_adapters": {
     "paired": [
-      "campaign-prep/SKILL.md",
       "consistency-check/SKILL.md",
-      "dialogue-edit/SKILL.md",
-      "dialogue-edit/references/review-and-apply.md",
-      "enhance-summary/SKILL.md",
       "grounding-refresh/SKILL.md",
-      "remove-recap/SKILL.md",
       "scene-extract/SKILL.md",
       "session-summary-consistency/SKILL.md",
-      "speaker-attribution-text/SKILL.md",
       "speaker-attribution/SKILL.md",
       "staged-consistency/SKILL.md",
-      "summary-native-npc-delta/SKILL.md",
-      "tailscale-publish/SKILL.md",
       "voice-critic/SKILL.md",
-      "voice-smooth/SKILL.md",
-      "vtt-spell-pass/SKILL.md"
+      "voice-smooth/SKILL.md"
     ],
     "claude_only": [],
     "codex_only": [
-      "_shared/batch-chapters/SKILL.md",
       "campaign-prep/agents/openai.yaml",
       "dialogue-edit/agents/openai.yaml",
       "grounding-refresh/agents/openai.yaml",
@@ -48,18 +41,13 @@
       "voice-critic/agents/openai.yaml"
     ],
     "antigravity_only": [],
-    "claude_antigravity": [
-      "batch-chapters/SKILL.md"
-    ],
+    "claude_antigravity": [],
     "codex_antigravity": [
       "voice-critic/references/checks-and-report.md"
     ]
   },
   "leakage_allowlist": {
-    "_shared/batch-chapters/BATCH.md": "Legacy harness path and AskUserQuestion references; cleaned up in Phase 2 (batch-chapters).",
-    "_shared/review-artifact/AUDIO.md": "Legacy ~/.codex/skills path example; cleaned up in Phase 2.",
     "_shared/review-artifact/CONTRACT.md": "Documents legacy --save artifact CLI flag and harness transport history.",
-    "grounding-refresh/references/review-and-apply.md": "Legacy ~/.claude/skills path and --html saved.html asserted by test_review_fixes.py::DocTests; updated together in Phase 3 (grounding-refresh).",
-    "vtt-spell-pass/batch/AGENT_BRIEF.md": "Legacy ~/.claude/skills and ~/.codex/skills paths; cleaned up in Phase 2 (vtt-spell-pass)."
+    "grounding-refresh/references/review-and-apply.md": "Legacy ~/.claude/skills path and --html saved.html asserted by test_review_fixes.py::DocTests; updated together in Phase 3 (grounding-refresh)."
   }
 }

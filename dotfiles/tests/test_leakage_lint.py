@@ -184,8 +184,18 @@ def test_ported_status_rejects_shared_skill_not_in_paired_adapters(tmp_path: Pat
         ("model_haiku", CLEAN_SKILL_MD + "\nRun `cli --model haiku`.\n"),
         ("model_gpt5", CLEAN_SKILL_MD + "\nRun `cli --model gpt-5.6-sol`.\n"),
         ("model_opus", CLEAN_SKILL_MD + "\nRun `cli --model Opus`.\n"),
+        ("model_gpt6", CLEAN_SKILL_MD + "\nRun `cli --model gpt-6.2-astra`.\n"),
+        ("model_claude_sonnet", CLEAN_SKILL_MD + "\nRun `cli --model claude-sonnet-5-5`.\n"),
+        ("model_eq_haiku", CLEAN_SKILL_MD + "\nRun `cli --model=haiku`.\n"),
+        ("model_flash_lite", CLEAN_SKILL_MD + "\nRun `cli --model flash_lite`.\n"),
         ("save_artifact", CLEAN_SKILL_MD + "\nBuild with `--save artifact`.\n"),
+        ("save_eq_artifact", CLEAN_SKILL_MD + "\nBuild with `--save=artifact`.\n"),
         ("claude_ai_artifact", CLEAN_SKILL_MD + "\nPublish a claude.ai Artifact.\n"),
+        ("claude_artifact", CLEAN_SKILL_MD + "\nPublish a Claude Artifact.\n"),
+        ("artifact_tool", CLEAN_SKILL_MD + "\nUse the `Artifact` tool to publish.\n"),
+        ("artifact_changed", CLEAN_SKILL_MD + "\nWait for `artifact-changed`.\n"),
+        ("missing_description", "---\nname: alpha\n---\n\n# Alpha\n"),
+        ("empty_frontmatter", "---\n---\n\n# Alpha\n"),
     ],
 )
 def test_leakage_linter_catches_all_six_categories(
@@ -218,7 +228,7 @@ def test_leakage_allowlist_honored_and_validates_entries(tmp_path: Path) -> None
     r = run_check(tmp_path)
     assert r.returncode == 0, r.stderr
 
-    # Empty reason is rejected.
+    # Empty reason is rejected AND does not suppress leakage diagnostics.
     make_repo(
         tmp_path / "empty_reason",
         skill_md=leaking,
@@ -227,6 +237,7 @@ def test_leakage_allowlist_honored_and_validates_entries(tmp_path: Path) -> None
     r2 = run_check(tmp_path / "empty_reason")
     assert r2.returncode == 1
     assert "leakage_allowlist" in r2.stderr.lower()
+    assert "LEAKAGE" in r2.stderr
 
     # Stale path pointing to nonexistent file is rejected.
     make_repo(
@@ -237,3 +248,40 @@ def test_leakage_allowlist_honored_and_validates_entries(tmp_path: Path) -> None
     r3 = run_check(tmp_path / "stale_path")
     assert r3.returncode == 1
     assert "missing.md" in r3.stderr
+
+    # Path traversal outside shared/skills is rejected.
+    (tmp_path / "traversal").mkdir()
+    (tmp_path / "traversal/outside.md").write_text("# Outside\n", encoding="utf-8")
+    make_repo(
+        tmp_path / "traversal/dot",
+        skill_md=CLEAN_SKILL_MD,
+        layout={"leakage_allowlist": {"../../../outside.md": "Escape attempt."}},
+    )
+    r4 = run_check(tmp_path / "traversal/dot")
+    assert r4.returncode == 1
+    assert "outside.md" in r4.stderr
+
+    # Allowlisted file with zero remaining leaks fails as CLEAN so entries don't linger.
+    make_repo(
+        tmp_path / "clean_entry",
+        skill_md=CLEAN_SKILL_MD,
+        layout={"leakage_allowlist": {"alpha/SKILL.md": "Already cleaned up."}},
+    )
+    r5 = run_check(tmp_path / "clean_entry")
+    assert r5.returncode == 1
+    assert "CLEAN leakage_allowlist" in r5.stderr
+
+
+def test_nested_reference_markdown_linted_without_frontmatter(tmp_path: Path) -> None:
+    make_repo(tmp_path, link_mode="whole_dir")
+    ref_dir = tmp_path / "shared/skills/alpha/references"
+    ref_dir.mkdir()
+    ref = ref_dir / "guide.md"
+    ref.write_text("# Reference\n\nNo frontmatter needed here.\n", encoding="utf-8")
+    r_ok = run_check(tmp_path)
+    assert r_ok.returncode == 0, r_ok.stderr
+
+    ref.write_text("# Reference\n\nAsk via `AskUserQuestion` or `~/.claude/skills/alpha`.\n", encoding="utf-8")
+    r_bad = run_check(tmp_path)
+    assert r_bad.returncode == 1
+    assert "LEAKAGE [alpha/references/guide.md:" in r_bad.stderr

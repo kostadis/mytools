@@ -7,11 +7,9 @@ Each stage skill still owns its method and verification. The skill's run ledger
 tracks the full requested range so a completed review loop cannot hide a
 missing preceding or following stage.
 
-This file is shared by both harnesses. `<skills>` below means the harness's
-skill root: `~/.claude/skills` under Claude Code, `~/.codex/skills` under
-Codex. Each harness has its own entry `SKILL.md` that names its tools (Claude:
-`Agent` with `subagent_type: "general-purpose"`, `AskUserQuestion`,
-`/tailscale-publish`; Codex: its own agent and question tools).
+This file is shared across harnesses. `<skills>` below means `$SKILL_ROOT` from
+your harness's global Harness Runtime Mapping, which also maps subagent,
+question, and review-page tools for the entry `batch-chapters` skill.
 
 The review page itself is defined in `<skills>/_shared/review-artifact/CONTRACT.md` (the builder,
 `savedAt`, unmarked cards, never pre-fill). Read that first; this file does not
@@ -86,7 +84,7 @@ were asked for may not be the next one due.
      with the recording's length and the Zoom VTT. A Descript export that stops
      at 50 minutes of a 96-minute session is an **edited cut**. Its timings do
      not align with the raw audio, so cross-checking against it needs
-     `/speaker-attribution`'s *raw audio, edited transcript* path, not the
+     `speaker-attribution`'s *raw audio, edited transcript* path, not the
      plain join. A transcript much **longer** than usual may span two
      sessions.
    - **Duplicates.** Two exports that differ only in their title line are one
@@ -136,7 +134,7 @@ were asked for may not be the next one due.
 - **Transcript front-end stages** use steps 0–7: one page per chapter,
   `batch.py read --review-dir speaker_review --plain-names`, and the re-ask
   pass. Their apply belongs to their own skill. These are
-  `/speaker-attribution` and `/vtt-spell-pass`. Attribution writes a new
+  `speaker-attribution` and `vtt-spell-pass`. Attribution writes a new
   `.speakers.vtt` and run record. The spell pass writes
   `transcript_corrections.yaml` and regenerates `.cleaned.vtt`. Neither is a
   text substitution in a summary, so `batch.py apply` must not be used for
@@ -456,7 +454,7 @@ person**: one NPC's name where another was spoken, or a PC's name where the
 speaker named an NPC. On the third batch this happened in five of eight
 chapters: one name stood in for another 5 to 15 times in a session. The tape
 was internally consistent, and every downstream document inherited the error.
-`/vtt-spell-pass` cannot see it, because it only surfaces unknown tokens.
+`vtt-spell-pass` cannot see it, because it only surfaces unknown tokens.
 
 When a second, independent transcript shares the recording's timeline (a Zoom
 per-participant VTT does, to within about a second):
@@ -497,7 +495,7 @@ On the second batch, the GM dismissed a whole round of bare "X → Y?" questions
   - **When pyannote spends two bins on the GM, two players merge.** Name the merged player's cues from their own Zoom feed (`--md-label {"<player>":"<player>"}`). The tool's agreement figure then looks bad, because it excludes multi-bin speakers. Report **by-name agreement on the final file** instead: each cue's label against the Zoom participant with the most overlap. On the third batch, the tool reported 76.5% and by-name agreement was 97.7%.
   - **Context-judged cue review scales.** Nine chapters had about 1,800 disagreeing cues. Agents judged about 420 of them at ≥ 70% confidence and sent 13 to the GM. Have the judging agent return both the lean and the confidence inside each `ask_gm` entry, so the page can show "approve = the lean" without having to look it up.
   - **Relabels after the speaker file is written:** later stages surface mislabelled cues. Patch the label in `transcript.speakers.vtt` (text and timing untouched), add the cue to `approved_cue_labels.json`, append the ruling and the new sha256 to the run record, then rebuild `transcript.cleaned.speakers.vtt`.
-- **No second recording:** `/speaker-attribution-text` run by an agent that **never sees the diarization** is a usable cross-check. Weigh it as an inference, and say so on the page.
+- **No second recording:** `speaker-attribution-text` run by an agent that **never sees the diarization** is a usable cross-check. Weigh it as an inference, and say so on the page.
 - **When the acoustic clustering fails:**
   - The signs are one cluster above 55%, and three players scattered across clusters with no qualifying mapping.
   - Offer a re-run with one extra bin first. On the second batch it changed nothing.
@@ -603,9 +601,9 @@ replicated version.
 ## Environment traps
 
 - **Worktree guard.** In an isolated session, compound bash (loops, variables,
-  git plus anything else) is refused. Write the script to the session scratch dir (`$CLAUDE_JOB_DIR/tmp/` under Claude Code, `/tmp/` otherwise)
+  git plus anything else) is refused. Write the script to the session scratch dir (e.g., `$SCRATCH_ROOT` or `/tmp/`)
   and run it by literal path. A heredoc that creates the script is compound
-  too, so write it with the Write tool.
+  too, so write it with the file-write tool.
 - **Stage 0 filenames vary per chapter.** Some are GMAssistant exports
   (`session_<date>_session_<date>.md`), some are `summary.md`. Put each chapter's
   name in `batch.json`. Never glob for it.

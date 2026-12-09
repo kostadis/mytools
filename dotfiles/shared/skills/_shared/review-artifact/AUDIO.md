@@ -37,7 +37,7 @@ player to the card's `ev` and stores source/clip SHA-256 hashes and times in
 It does not extract, transcribe, edit a transcript, or approve anything.
 
 ```bash
-KIT=~/.codex/skills/_shared/review-artifact
+KIT="$SKILL_ROOT/_shared/review-artifact"
 python "$KIT/attach_audio.py" \
   --items review_items.json --id s0-06 \
   --clip audio/disputed-line.wav --source /absolute/path/recording.m4a \
