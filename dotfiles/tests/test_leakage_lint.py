@@ -161,6 +161,18 @@ def test_ported_status_rejects_shared_skill_not_in_paired_adapters(tmp_path: Pat
         ("claude_path", CLEAN_SKILL_MD + "\nRun `~/.claude/skills/alpha/run.py`.\n"),
         ("codex_path", CLEAN_SKILL_MD + "\nRun `~/.codex/skills/alpha/run.py`.\n"),
         ("agy_path", CLEAN_SKILL_MD + "\nRun `~/.gemini/config/skills/alpha/run.py`.\n"),
+        (
+            "codex_home_var_path",
+            CLEAN_SKILL_MD + '\nREVIEW="${CODEX_HOME:-$HOME/.codex}/skills/_shared/review-artifact"\n',
+        ),
+        (
+            "home_dot_claude_path",
+            CLEAN_SKILL_MD + '\nRun "$HOME/.claude/skills/alpha/run.py".\n',
+        ),
+        (
+            "dotfiles_harness_skills_path",
+            CLEAN_SKILL_MD + "\nRun `python3 ~/src/mytools/dotfiles/claude/skills/alpha/run.py`.\n",
+        ),
         ("kroussos_path", CLEAN_SKILL_MD + "\nSee `/home/kroussos/src/campaigns`.\n"),
         ("claude_tool", CLEAN_SKILL_MD + "\nAsk via `AskUserQuestion`.\n"),
         ("codex_tool", CLEAN_SKILL_MD + "\nEdit via `apply_patch`.\n"),

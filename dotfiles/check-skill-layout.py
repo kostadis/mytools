@@ -15,7 +15,10 @@ ALLOWED_FRONTMATTER_KEYS = {"name", "description"}
 LEAKAGE_RULES: list[tuple[str, re.Pattern[str]]] = [
     (
         "harness_path",
-        re.compile(r"~/\.(?:claude|codex|gemini/config)/skills|/home/kroussos"),
+        re.compile(
+            r"(?:~|\$HOME|\$\{HOME\})/\.(?:claude|codex|gemini/config)/skills|"
+            r"\$\{?CODEX_HOME\b|dotfiles/(?:claude|codex|antigravity)/skills|/home/kroussos"
+        ),
     ),
     (
         "vendor_tool",

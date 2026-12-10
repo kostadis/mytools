@@ -3,30 +3,26 @@
     "_shared",
     "batch-chapters",
     "campaign-prep",
+    "consistency-check",
     "dialogue-edit",
     "enhance-summary",
     "grounding-refresh",
     "no-mech",
     "remove-recap",
     "review-pages",
+    "scene-extract",
+    "session-summary-consistency",
     "speaker-attribution",
     "speaker-attribution-text",
     "staged-consistency",
     "summary-native-npc-delta",
     "tailscale-publish",
+    "voice-critic",
+    "voice-smooth",
     "vtt-spell-pass"
   ],
   "intentional_adapters": {
-    "paired": [
-      "consistency-check/SKILL.md",
-      "grounding-refresh/SKILL.md",
-      "scene-extract/SKILL.md",
-      "session-summary-consistency/SKILL.md",
-      "speaker-attribution/SKILL.md",
-      "staged-consistency/SKILL.md",
-      "voice-critic/SKILL.md",
-      "voice-smooth/SKILL.md"
-    ],
+    "paired": [],
     "claude_only": [],
     "codex_only": [
       "campaign-prep/agents/openai.yaml",
@@ -42,12 +38,9 @@
     ],
     "antigravity_only": [],
     "claude_antigravity": [],
-    "codex_antigravity": [
-      "voice-critic/references/checks-and-report.md"
-    ]
+    "codex_antigravity": []
   },
   "leakage_allowlist": {
-    "_shared/review-artifact/CONTRACT.md": "Documents legacy --save artifact CLI flag and harness transport history.",
-    "grounding-refresh/references/review-and-apply.md": "Legacy ~/.claude/skills path and --html saved.html asserted by test_review_fixes.py::DocTests; updated together in Phase 3 (grounding-refresh)."
+    "_shared/review-artifact/CONTRACT.md": "Documents legacy --save artifact CLI flag and harness transport history."
   }
 }

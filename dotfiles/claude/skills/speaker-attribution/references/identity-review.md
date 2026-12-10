@@ -1,1 +1,0 @@
-../../../../shared/skills/speaker-attribution/references/identity-review.md
