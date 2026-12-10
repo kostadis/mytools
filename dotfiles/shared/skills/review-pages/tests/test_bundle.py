@@ -262,5 +262,14 @@ class BundleTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'capability URL'):
             collect_tree(self.root, git('write-tree'), bundle.name)
 
+    def test_option_cards_are_clickable_buttons_without_duplicate_button_bar(self):
+        bundle, manifest, _ = self.create(scored=False)
+        html = (bundle / manifest['pages'][0]['name'] / 'review.html').read_text(encoding='utf-8')
+        self.assertIn('option-card', html)
+        self.assertIn('.option-card.recommended', html)
+        self.assertIn('★ Recommended', html)
+        self.assertIn('✓ Selected', html)
+        self.assertNotIn('${pickButtons(it)}', html)
+
 
 if __name__=='__main__':unittest.main()
