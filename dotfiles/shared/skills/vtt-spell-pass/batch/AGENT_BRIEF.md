@@ -48,7 +48,6 @@ you do not re-derive. The orchestrator gives you the campaign root; run from it:
 
 ```bash
 cd <CAMPAIGN>          # e.g. $CAMPAIGNS_ROOT/Phandalin
-# SKILL_DIR = the installed vtt-spell-pass skill directory the orchestrator names
 # SKILL_DIR = the installed vtt-spell-pass skill directory ($SKILL_ROOT/vtt-spell-pass, per the global Harness Runtime Mapping)
 python3 "$SKILL_DIR"/batch/batch_scan.py --campaign-dir . \
   --dir <YOUR_DIR> --scratch <YOUR_SCRATCH>

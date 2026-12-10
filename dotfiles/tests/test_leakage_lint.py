@@ -179,6 +179,7 @@ def test_ported_status_rejects_shared_skill_not_in_paired_adapters(tmp_path: Pat
         ("agy_tool", CLEAN_SKILL_MD + "\nAsk via `ask_question` or `update_steps`.\n"),
         ("agy_subagent", CLEAN_SKILL_MD + "\nSpawn with `invoke_subagent`.\n"),
         ("task_create", CLEAN_SKILL_MD + "\nTrack with `TaskCreate`.\n"),
+        ("tool_search", CLEAN_SKILL_MD + "\nLoad tools via `ToolSearch`.\n"),
         (
             "frontmatter_tools",
             "---\nname: alpha\ndescription: x\ntools: Read, Bash\n---\n\n# Alpha\n",
@@ -200,6 +201,9 @@ def test_ported_status_rejects_shared_skill_not_in_paired_adapters(tmp_path: Pat
         ("model_claude_sonnet", CLEAN_SKILL_MD + "\nRun `cli --model claude-sonnet-5-5`.\n"),
         ("model_eq_haiku", CLEAN_SKILL_MD + "\nRun `cli --model=haiku`.\n"),
         ("model_flash_lite", CLEAN_SKILL_MD + "\nRun `cli --model flash_lite`.\n"),
+        ("model_claude_35", CLEAN_SKILL_MD + "\nRun `cli --model claude-3-5-sonnet`.\n"),
+        ("model_gemini_flash", CLEAN_SKILL_MD + "\nRun `cli --model gemini-2.5-flash`.\n"),
+        ("model_quoted_haiku", CLEAN_SKILL_MD + '\nRun `cli --model "haiku"`.\n'),
         ("save_artifact", CLEAN_SKILL_MD + "\nBuild with `--save artifact`.\n"),
         ("save_eq_artifact", CLEAN_SKILL_MD + "\nBuild with `--save=artifact`.\n"),
         ("claude_ai_artifact", CLEAN_SKILL_MD + "\nPublish a claude.ai Artifact.\n"),

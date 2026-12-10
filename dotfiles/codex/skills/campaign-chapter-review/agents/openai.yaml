@@ -1,0 +1,4 @@
+interface:
+  display_name: "Campaign Chapter Review"
+  short_description: "Canon-safe chapter editing"
+  default_prompt: "Use $campaign-chapter-review to review this campaign chapter. Campaign root: <path>. Chapter file: <path>. Write an edited copy next to the original."

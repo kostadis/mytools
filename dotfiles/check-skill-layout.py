@@ -24,8 +24,9 @@ LEAKAGE_RULES: list[tuple[str, re.Pattern[str]]] = [
         "vendor_tool",
         re.compile(
             r"\b(?:AskUserQuestion|TaskCreate|TaskUpdate|SubagentStop|EnterPlanMode|"
-            r"ExitPlanMode|apply_patch|request_user_input|update_plan|ask_question|"
-            r"edit_file|write_file|read_file|run_command|invoke_subagent|update_steps)\b"
+            r"ExitPlanMode|ToolSearch|apply_patch|request_user_input|update_plan|"
+            r"ask_question|edit_file|write_file|read_file|run_command|"
+            r"invoke_subagent|update_steps)\b"
         ),
     ),
     (
@@ -39,8 +40,8 @@ LEAKAGE_RULES: list[tuple[str, re.Pattern[str]]] = [
     (
         "vendor_model_flag",
         re.compile(
-            r"--model(?:\s+|=)(?:(?:claude-)?(?:haiku|sonnet|opus)[\w.-]*|"
-            r"gpt-[456][\w.-]*|flash(?:_lite)?)\b",
+            r"--model(?:\s+|=)[\"']?(?:claude-[\w.-]+|gemini-[\w.-]+|"
+            r"(?:haiku|sonnet|opus)[\w.-]*|gpt-[456][\w.-]*|flash(?:_lite)?)\b",
             re.I,
         ),
     ),

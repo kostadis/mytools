@@ -1,52 +1,244 @@
 {
   "skills": [
-    {"name": "audio-to-vtt", "status": "candidate", "reason": "The workflow is useful from either harness but currently assumes Claude tool names and a DGX-specific local command path.", "missing_codex_equivalent": "A Codex adapter for the DGX execution and human-choice checkpoints."},
-    {"name": "batch-chapters", "status": "shared", "reason": "Canonical harness-neutral batch-chapters SKILL.md lives once in shared/skills/batch-chapters (with shared BATCH.md, batch.py, briefs, and tests in _shared/batch-chapters) and is symlinked top-level into Claude, Codex, and Antigravity."},
-    {"name": "campaign-chapter-review", "status": "candidate", "reason": "The campaign-aware editorial workflow applies to Codex, but its review and edit handoff has not been adapted.", "missing_codex_equivalent": "A Codex review page queue and separate-revision apply flow."},
-    {"name": "campaign-prep", "status": "shared", "reason": "Canonical harness-neutral mneme-brief campaign-prep SKILL.md lives once in shared/skills/campaign-prep; Claude and Antigravity symlink the whole directory, while Codex links SKILL.md alongside its agents/openai.yaml overlay."},
-    {"name": "campaign-recall", "status": "candidate", "reason": "Chronological, source-verbatim recall is useful in Codex, but the checked-in skill assumes the Claude zvec-grep installation.", "missing_codex_equivalent": "A declared Codex semantic-search provider and fallback behavior."},
-    {"name": "chapter-enhance", "status": "candidate", "reason": "The no-recording enhancement branch is useful, but it relies on Claude Artifact review and Claude tool names.", "missing_codex_equivalent": "A Codex review page adapter and Codex orchestration instructions."},
-    {"name": "chapter-summarise", "status": "candidate", "reason": "The no-recording summary branch is useful, but it is written around Claude agents and question tools.", "missing_codex_equivalent": "Codex agent orchestration and review checkpoints."},
-    {"name": "codebase-memory", "status": "claude-only", "reason": "This skill configures and routes Claude's codebase-memory MCP and hook behavior; Codex has its own repository-search policy and tool surface."},
-    {"name": "cognee-quickstart", "status": "candidate", "reason": "The setup guidance is broadly useful but has not been checked against Codex's current environment and permission model.", "missing_codex_equivalent": "Codex-specific environment, command, and approval instructions."},
-    {"name": "consistency-check", "status": "shared", "reason": "Canonical harness-neutral consistency-check SKILL.md lives once in shared/skills/consistency-check and is symlinked into Claude, Codex, and Antigravity."},
-    {"name": "corpus-gaps", "status": "candidate", "reason": "The deterministic gap scanner is harness-neutral, but the GM walk uses Claude AskUserQuestion and Artifact review pages.", "missing_codex_equivalent": "A Codex review page adapter for the add/out/defer rulings around scan_gaps.py."},
-    {"name": "dialogue-edit", "status": "shared", "reason": "Canonical harness-neutral SKILL.md, references, deterministic scripts, and tests live once in shared/skills/dialogue-edit; Claude and Antigravity symlink the whole directory, while Codex links shared entries alongside its agents/openai.yaml overlay."},
-    {"name": "dossier-merge", "status": "claude-only", "reason": "Retirement notice for the legacy dossier merge workflow."},
-    {"name": "drive-consolidate", "status": "candidate", "reason": "The workflow remains useful when Drive is connected, but it assumes Claude task tools and the local drive-tagger interface.", "missing_codex_equivalent": "Google Drive connector routing and Codex progress/review handling."},
-    {"name": "drive-consolidate-links", "status": "candidate", "reason": "Relation-family review remains useful, but the checked-in workflow assumes Claude task tools and drive-tagger commands.", "missing_codex_equivalent": "Google Drive connector routing and Codex progress/review handling."},
-    {"name": "enhance-summary", "status": "shared", "reason": "Canonical harness-neutral enhance-summary SKILL.md lives once in shared/skills/enhance-summary and is symlinked into Claude, Codex, and Antigravity."},
-    {"name": "ensemble-alias-review", "status": "candidate", "reason": "Registry alias review is useful, but the skill names Claude-only campaign MCP calls.", "missing_codex_equivalent": "A Codex-accessible campaign evidence provider and review adapter."},
-    {"name": "ensemble-type-merge", "status": "candidate", "reason": "Entity type merging is harness-neutral in purpose, but its task and question flow is Claude-specific.", "missing_codex_equivalent": "Codex progress, review, and decision recording instructions."},
-    {"name": "entity-triage", "status": "candidate", "reason": "Entity triage is useful in Codex, but it dynamically discovers Claude tools and campaign MCP capabilities.", "missing_codex_equivalent": "A fixed Codex evidence-source contract and review flow."},
-    {"name": "fable-narration", "status": "candidate", "reason": "The narration workflow is useful in Codex but has not been adapted to Codex file editing and human gates.", "missing_codex_equivalent": "Codex generation, checkpoint, and output-validation instructions."},
-    {"name": "gmassist-precheck", "status": "candidate", "reason": "This composes already ported stages, but the orchestration skill itself exists only for Claude.", "missing_codex_equivalent": "A Codex wrapper around enhance-summary and consistency-check with the same gate."},
-    {"name": "grounding-refresh", "status": "shared", "reason": "Canonical harness-neutral SKILL.md, references, summary_input_dir.py, and tests live once in shared/skills/grounding-refresh; Claude and Antigravity symlink the whole directory, while Codex links shared entries alongside its agents/openai.yaml and references/port-review.md overlays."},
-    {"name": "mempalace-campaign", "status": "claude-only", "reason": "Retirement notice that points to Mneme for campaign search."},
-    {"name": "module-inventory", "status": "candidate", "reason": "The inventory workflow is useful and a live Codex skill exists outside this repository, but the dotfiles port is not tracked here.", "missing_codex_equivalent": "Reconcile the live Codex skill with this source and add a maintained repository adapter."},
-    {"name": "no-mech", "status": "shared", "reason": "Canonical harness-neutral SKILL.md and deterministic helpers live once in shared/skills/no-mech and are symlinked into Claude, Codex, and Antigravity."},
-    {"name": "pdf-table-markdown", "status": "candidate", "reason": "The PDF-to-Markdown conversion and its layout merge are deterministic and harness-neutral, but the skill assumes Claude tool names and the local rpg-lib library.", "missing_codex_equivalent": "Codex command and checkpoint instructions for the indra-ocr and layout_table_merge.py run, with the rpg-lib lookup."},
-    {"name": "registry-cleanup", "status": "candidate", "reason": "Registry repair is useful in Codex, but its task tools, dynamic tool lookup, and adjudication flow are Claude-specific.", "missing_codex_equivalent": "Codex evidence routing, review queue, and exact apply workflow."},
-    {"name": "remove-recap", "status": "shared", "reason": "Canonical harness-neutral SKILL.md and deterministic helpers live once in shared/skills/remove-recap and are symlinked into Claude, Codex, and Antigravity."},
-    {"name": "review-pages", "status": "shared", "reason": "Canonical harness-neutral SKILL.md, scripts, assets, references, and tests live once in shared/skills/review-pages; Claude and Antigravity symlink the whole directory, while Codex links each shared entry alongside its agents/openai.yaml overlay."},
-    {"name": "scene-extract", "status": "shared", "reason": "Canonical harness-neutral scene-extract SKILL.md lives once in shared/skills/scene-extract and is symlinked into Claude, Codex, and Antigravity."},
-    {"name": "scrub", "status": "candidate", "reason": "The reviewed narration cleanup is useful, but the skill relies on Claude task and review tooling.", "missing_codex_equivalent": "A Codex review page adapter and deterministic decision reader."},
-    {"name": "session-doc-run", "status": "candidate", "reason": "The end-to-end pipeline is useful, but its multi-stage orchestration and human gates have not been ported.", "missing_codex_equivalent": "A Codex stage runner that composes the existing ports and records approvals."},
-    {"name": "session-summary-consistency", "status": "shared", "reason": "Canonical harness-neutral session-summary-consistency SKILL.md lives once in shared/skills/session-summary-consistency and is symlinked into Claude, Codex, and Antigravity."},
-    {"name": "spark-status", "status": "candidate", "reason": "DGX state discovery can run from Codex, but the skill assumes Claude session context and local paths.", "missing_codex_equivalent": "Codex-specific host discovery and status-report instructions."},
-    {"name": "spark-status-conform", "status": "candidate", "reason": "DGX reconciliation can run from Codex, but its approval and remote-command flow has not been adapted.", "missing_codex_equivalent": "Codex approval boundaries and remote execution checks."},
-    {"name": "speaker-attribution", "status": "shared", "reason": "Canonical harness-neutral SKILL.md, references, and deterministic scripts live once in shared/skills/speaker-attribution; Claude and Antigravity symlink the whole directory, while Codex links shared entries alongside its agents/openai.yaml overlay."},
-    {"name": "speaker-attribution-text", "status": "shared", "reason": "Canonical harness-neutral SKILL.md, references, and deterministic script live once in shared/skills/speaker-attribution-text; Claude and Antigravity symlink the whole directory, while Codex links shared entries alongside its agents/openai.yaml overlay."},
-    {"name": "staged-consistency", "status": "shared", "reason": "Canonical harness-neutral staged-consistency SKILL.md and verify_quotes.py live once in shared/skills/staged-consistency and are symlinked into Claude, Codex, and Antigravity."},
-    {"name": "style-examples", "status": "candidate", "reason": "Campaign style extraction is useful, but its agent delegation and write flow are Claude-specific.", "missing_codex_equivalent": "Codex agent instructions and artifact validation."},
-    {"name": "summary-native-npc-delta", "status": "shared", "reason": "Canonical harness-neutral SKILL.md and references live once in shared/skills/summary-native-npc-delta; Claude and Antigravity symlink the whole directory, while Codex links shared entries alongside its agents/openai.yaml overlay."},
-    {"name": "table-book-cli", "status": "candidate", "reason": "Building a roll-table CLI from a book is deterministic and harness-neutral, but the skill is written around Claude tool names and its review steps.", "missing_codex_equivalent": "Codex command, coverage-check, and errata-review instructions for extract.py and the generated CLI."},
-    {"name": "tailscale-publish", "status": "shared", "reason": "Canonical harness-neutral SKILL.md and serve_page.py live once in shared/skills/tailscale-publish; Claude and Antigravity symlink the whole directory, while Codex links shared entries alongside its agents/openai.yaml overlay."},
-    {"name": "transcript-rebuild", "status": "candidate", "reason": "The deterministic transcript reconstruction workflow is useful but has not been tested or documented for Codex.", "missing_codex_equivalent": "Codex command workflow, decision checkpoints, and validation adapter."},
-    {"name": "voice-critic", "status": "shared", "reason": "Canonical harness-neutral voice-critic SKILL.md and checks-and-report.md live once in shared/skills/voice-critic; Claude and Antigravity symlink the whole directory, while Codex links shared entries alongside its agents/openai.yaml overlay."},
-    {"name": "voice-examples", "status": "candidate", "reason": "Per-character example extraction is useful, but the skill assumes Claude agents.", "missing_codex_equivalent": "Codex agent orchestration and output review."},
-    {"name": "voice-file", "status": "candidate", "reason": "Character voice-file authoring is useful, but the skill assumes Claude agents and tool names.", "missing_codex_equivalent": "Codex agent orchestration and file-review instructions."},
-    {"name": "voice-smooth", "status": "shared", "reason": "Canonical harness-neutral voice-smooth SKILL.md lives once in shared/skills/voice-smooth and is symlinked into Claude, Codex, and Antigravity."},
-    {"name": "vtt-spell-pass", "status": "shared", "reason": "Canonical harness-neutral SKILL.md, deterministic scripts, batch helpers, and tests live once in shared/skills/vtt-spell-pass and are symlinked into Claude, Codex, and Antigravity."}
+    {
+      "name": "audio-to-vtt",
+      "status": "shared",
+      "reason": "Canonical harness-neutral audio-to-vtt SKILL.md lives once in shared/skills/audio-to-vtt and is symlinked into Claude, Codex, and Antigravity."
+    },
+    {
+      "name": "batch-chapters",
+      "status": "shared",
+      "reason": "Canonical harness-neutral batch-chapters SKILL.md lives once in shared/skills/batch-chapters (with shared BATCH.md, batch.py, briefs, and tests in _shared/batch-chapters) and is symlinked top-level into Claude, Codex, and Antigravity."
+    },
+    {
+      "name": "campaign-chapter-review",
+      "status": "shared",
+      "reason": "Canonical harness-neutral SKILL.md, references, and preflight_chapter.py live once in shared/skills/campaign-chapter-review; Claude and Antigravity symlink the whole directory, while Codex links shared entries alongside its agents/openai.yaml overlay."
+    },
+    {
+      "name": "campaign-prep",
+      "status": "shared",
+      "reason": "Canonical harness-neutral mneme-brief campaign-prep SKILL.md lives once in shared/skills/campaign-prep; Claude and Antigravity symlink the whole directory, while Codex links SKILL.md alongside its agents/openai.yaml overlay."
+    },
+    {
+      "name": "campaign-recall",
+      "status": "shared",
+      "reason": "Canonical harness-neutral campaign-recall SKILL.md lives once in shared/skills/campaign-recall and is symlinked into Claude, Codex, and Antigravity."
+    },
+    {
+      "name": "chapter-enhance",
+      "status": "shared",
+      "reason": "Canonical harness-neutral chapter-enhance SKILL.md, spec/scripts, and tests live once in shared/skills/chapter-enhance and are symlinked into Claude, Codex, and Antigravity."
+    },
+    {
+      "name": "chapter-summarise",
+      "status": "shared",
+      "reason": "Canonical harness-neutral chapter-summarise SKILL.md, spec/scripts, and tests live once in shared/skills/chapter-summarise and are symlinked into Claude, Codex, and Antigravity."
+    },
+    {
+      "name": "codebase-memory",
+      "status": "claude-only",
+      "reason": "This skill configures and routes Claude's codebase-memory MCP and hook behavior; Codex has its own repository-search policy and tool surface."
+    },
+    {
+      "name": "cognee-quickstart",
+      "status": "shared",
+      "reason": "Canonical harness-neutral cognee-quickstart SKILL.md lives once in shared/skills/cognee-quickstart and is symlinked into Claude, Codex, and Antigravity."
+    },
+    {
+      "name": "consistency-check",
+      "status": "shared",
+      "reason": "Canonical harness-neutral consistency-check SKILL.md lives once in shared/skills/consistency-check and is symlinked into Claude, Codex, and Antigravity."
+    },
+    {
+      "name": "corpus-gaps",
+      "status": "shared",
+      "reason": "Canonical harness-neutral corpus-gaps SKILL.md, spec/scripts, and tests live once in shared/skills/corpus-gaps and are symlinked into Claude, Codex, and Antigravity."
+    },
+    {
+      "name": "dialogue-edit",
+      "status": "shared",
+      "reason": "Canonical harness-neutral SKILL.md, references, deterministic scripts, and tests live once in shared/skills/dialogue-edit; Claude and Antigravity symlink the whole directory, while Codex links shared entries alongside its agents/openai.yaml overlay."
+    },
+    {
+      "name": "dossier-merge",
+      "status": "claude-only",
+      "reason": "Retirement notice for the legacy dossier merge workflow."
+    },
+    {
+      "name": "drive-consolidate",
+      "status": "shared",
+      "reason": "Canonical harness-neutral drive-consolidate SKILL.md lives once in shared/skills/drive-consolidate and is symlinked into Claude, Codex, and Antigravity."
+    },
+    {
+      "name": "drive-consolidate-links",
+      "status": "shared",
+      "reason": "Canonical harness-neutral drive-consolidate-links SKILL.md lives once in shared/skills/drive-consolidate-links and is symlinked into Claude, Codex, and Antigravity."
+    },
+    {
+      "name": "enhance-summary",
+      "status": "shared",
+      "reason": "Canonical harness-neutral enhance-summary SKILL.md lives once in shared/skills/enhance-summary and is symlinked into Claude, Codex, and Antigravity."
+    },
+    {
+      "name": "ensemble-alias-review",
+      "status": "shared",
+      "reason": "Canonical harness-neutral ensemble-alias-review SKILL.md lives once in shared/skills/ensemble-alias-review and is symlinked into Claude, Codex, and Antigravity."
+    },
+    {
+      "name": "ensemble-type-merge",
+      "status": "shared",
+      "reason": "Canonical harness-neutral ensemble-type-merge SKILL.md and deterministic helpers live once in shared/skills/ensemble-type-merge and are symlinked into Claude, Codex, and Antigravity."
+    },
+    {
+      "name": "entity-triage",
+      "status": "shared",
+      "reason": "Canonical harness-neutral entity-triage SKILL.md and deterministic helpers live once in shared/skills/entity-triage and are symlinked into Claude, Codex, and Antigravity."
+    },
+    {
+      "name": "fable-narration",
+      "status": "shared",
+      "reason": "Canonical harness-neutral fable-narration SKILL.md lives once in shared/skills/fable-narration and is symlinked into Claude, Codex, and Antigravity."
+    },
+    {
+      "name": "gmassist-precheck",
+      "status": "shared",
+      "reason": "Canonical harness-neutral gmassist-precheck SKILL.md lives once in shared/skills/gmassist-precheck and is symlinked into Claude, Codex, and Antigravity."
+    },
+    {
+      "name": "grounding-refresh",
+      "status": "shared",
+      "reason": "Canonical harness-neutral SKILL.md, references, summary_input_dir.py, and tests live once in shared/skills/grounding-refresh; Claude and Antigravity symlink the whole directory, while Codex links shared entries alongside its agents/openai.yaml and references/port-review.md overlays."
+    },
+    {
+      "name": "mempalace-campaign",
+      "status": "claude-only",
+      "reason": "Retirement notice that points to Mneme for campaign search."
+    },
+    {
+      "name": "module-inventory",
+      "status": "shared",
+      "reason": "Canonical harness-neutral module-inventory SKILL.md and deterministic helpers live once in shared/skills/module-inventory and are symlinked into Claude, Codex, and Antigravity."
+    },
+    {
+      "name": "no-mech",
+      "status": "shared",
+      "reason": "Canonical harness-neutral SKILL.md and deterministic helpers live once in shared/skills/no-mech and are symlinked into Claude, Codex, and Antigravity."
+    },
+    {
+      "name": "pdf-table-markdown",
+      "status": "shared",
+      "reason": "Canonical harness-neutral pdf-table-markdown SKILL.md lives once in shared/skills/pdf-table-markdown and is symlinked into Claude, Codex, and Antigravity."
+    },
+    {
+      "name": "registry-cleanup",
+      "status": "shared",
+      "reason": "Canonical harness-neutral registry-cleanup SKILL.md and deterministic helpers live once in shared/skills/registry-cleanup and are symlinked into Claude, Codex, and Antigravity."
+    },
+    {
+      "name": "remove-recap",
+      "status": "shared",
+      "reason": "Canonical harness-neutral SKILL.md and deterministic helpers live once in shared/skills/remove-recap and are symlinked into Claude, Codex, and Antigravity."
+    },
+    {
+      "name": "review-pages",
+      "status": "shared",
+      "reason": "Canonical harness-neutral SKILL.md, scripts, assets, references, and tests live once in shared/skills/review-pages; Claude and Antigravity symlink the whole directory, while Codex links each shared entry alongside its agents/openai.yaml overlay."
+    },
+    {
+      "name": "scene-extract",
+      "status": "shared",
+      "reason": "Canonical harness-neutral scene-extract SKILL.md lives once in shared/skills/scene-extract and is symlinked into Claude, Codex, and Antigravity."
+    },
+    {
+      "name": "scrub",
+      "status": "shared",
+      "reason": "Canonical harness-neutral scrub SKILL.md and deterministic helpers live once in shared/skills/scrub and are symlinked into Claude, Codex, and Antigravity."
+    },
+    {
+      "name": "session-doc-run",
+      "status": "shared",
+      "reason": "Canonical harness-neutral session-doc-run SKILL.md lives once in shared/skills/session-doc-run and is symlinked into Claude, Codex, and Antigravity."
+    },
+    {
+      "name": "session-summary-consistency",
+      "status": "shared",
+      "reason": "Canonical harness-neutral session-summary-consistency SKILL.md lives once in shared/skills/session-summary-consistency and is symlinked into Claude, Codex, and Antigravity."
+    },
+    {
+      "name": "spark-status",
+      "status": "shared",
+      "reason": "Canonical harness-neutral spark-status SKILL.md lives once in shared/skills/spark-status and is symlinked into Claude, Codex, and Antigravity."
+    },
+    {
+      "name": "spark-status-conform",
+      "status": "shared",
+      "reason": "Canonical harness-neutral spark-status-conform SKILL.md lives once in shared/skills/spark-status-conform and is symlinked into Claude, Codex, and Antigravity."
+    },
+    {
+      "name": "speaker-attribution",
+      "status": "shared",
+      "reason": "Canonical harness-neutral SKILL.md, references, and deterministic scripts live once in shared/skills/speaker-attribution; Claude and Antigravity symlink the whole directory, while Codex links shared entries alongside its agents/openai.yaml overlay."
+    },
+    {
+      "name": "speaker-attribution-text",
+      "status": "shared",
+      "reason": "Canonical harness-neutral SKILL.md, references, and deterministic script live once in shared/skills/speaker-attribution-text; Claude and Antigravity symlink the whole directory, while Codex links shared entries alongside its agents/openai.yaml overlay."
+    },
+    {
+      "name": "staged-consistency",
+      "status": "shared",
+      "reason": "Canonical harness-neutral staged-consistency SKILL.md and verify_quotes.py live once in shared/skills/staged-consistency and are symlinked into Claude, Codex, and Antigravity."
+    },
+    {
+      "name": "style-examples",
+      "status": "shared",
+      "reason": "Canonical harness-neutral style-examples SKILL.md lives once in shared/skills/style-examples and is symlinked into Claude, Codex, and Antigravity."
+    },
+    {
+      "name": "summary-native-npc-delta",
+      "status": "shared",
+      "reason": "Canonical harness-neutral SKILL.md and references live once in shared/skills/summary-native-npc-delta; Claude and Antigravity symlink the whole directory, while Codex links shared entries alongside its agents/openai.yaml overlay."
+    },
+    {
+      "name": "table-book-cli",
+      "status": "shared",
+      "reason": "Canonical harness-neutral table-book-cli SKILL.md lives once in shared/skills/table-book-cli and is symlinked into Claude, Codex, and Antigravity."
+    },
+    {
+      "name": "tailscale-publish",
+      "status": "shared",
+      "reason": "Canonical harness-neutral SKILL.md and serve_page.py live once in shared/skills/tailscale-publish; Claude and Antigravity symlink the whole directory, while Codex links shared entries alongside its agents/openai.yaml overlay."
+    },
+    {
+      "name": "transcript-rebuild",
+      "status": "shared",
+      "reason": "Canonical harness-neutral SKILL.md and deterministic scripts live once in shared/skills/transcript-rebuild and are symlinked into Claude, Codex, and Antigravity."
+    },
+    {
+      "name": "voice-critic",
+      "status": "shared",
+      "reason": "Canonical harness-neutral voice-critic SKILL.md and checks-and-report.md live once in shared/skills/voice-critic; Claude and Antigravity symlink the whole directory, while Codex links shared entries alongside its agents/openai.yaml overlay."
+    },
+    {
+      "name": "voice-examples",
+      "status": "shared",
+      "reason": "Canonical harness-neutral voice-examples SKILL.md lives once in shared/skills/voice-examples and is symlinked into Claude, Codex, and Antigravity."
+    },
+    {
+      "name": "voice-file",
+      "status": "shared",
+      "reason": "Canonical harness-neutral voice-file SKILL.md lives once in shared/skills/voice-file and is symlinked into Claude, Codex, and Antigravity."
+    },
+    {
+      "name": "voice-smooth",
+      "status": "shared",
+      "reason": "Canonical harness-neutral voice-smooth SKILL.md lives once in shared/skills/voice-smooth and is symlinked into Claude, Codex, and Antigravity."
+    },
+    {
+      "name": "vtt-spell-pass",
+      "status": "shared",
+      "reason": "Canonical harness-neutral SKILL.md, deterministic scripts, batch helpers, and tests live once in shared/skills/vtt-spell-pass and are symlinked into Claude, Codex, and Antigravity."
+    }
   ]
 }

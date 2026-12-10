@@ -1,6 +1,6 @@
 ---
 name: batch-chapters
-description: Run one or more campaign chapters through a requested range of the post-recording pipeline — transcript front end, Stage 0 consistency, enhancement, Stage 1 consistency, remove-recap — with inventory first, one isolated subagent and one review page per chapter per stage, all-or-nothing apply, and a run ledger that keeps every chapter × stage accounted for. The stage skills still own their methods. Use when the user says "batch these chapters", "run BATCH.md", "run chapters X–Y through <stage>", or "take the new chapter through every phase up to <stage>".
+description: Run one or more campaign chapters through a requested range of the post-recording pipeline — transcript front end, Stage 0 consistency, enhancement, Stage 1 consistency, remove-recap — with inventory first, one isolated subagent and one review page per chapter per stage, all-or-nothing apply, and a run ledger that keeps every chapter × stage accounted for. The stage skills still own their methods. Use when the user says "batch these chapters", "run BATCH.md", "run chapters X–Y through [stage]", or "take the new chapter through every phase up to [stage]".
 ---
 
 # Batch chapters
