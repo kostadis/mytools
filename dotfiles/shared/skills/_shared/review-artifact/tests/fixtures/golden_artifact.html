@@ -102,9 +102,26 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .ch .mine{display:block;font-size:10px;letter-spacing:.06em;margin-top:2px;color:var(--talk)}
 
 .outcomes{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
-.outcome{background:var(--surface-2);border-radius:3px;padding:11px 13px;font-size:15px;line-height:1.55;color:var(--ink-2)}
-.outcome b{display:block;font-family:var(--mono);font-size:10.5px;letter-spacing:.09em;
-  text-transform:uppercase;margin-bottom:4px}
+.item[data-stacked="1"] .outcomes{grid-template-columns:1fr}
+.oc-meta{display:block;font-size:13px;color:var(--ink-3);margin-top:6px;padding-top:6px;border-top:1px solid var(--rule-soft)}
+.outcome{background:var(--surface-2);border:2px solid var(--rule);border-left:4px solid var(--rule);border-radius:5px;padding:12px 14px;font-size:15px;line-height:1.55;color:var(--ink-2);text-align:left;width:100%;display:flex;flex-direction:column;gap:6px;transition:background .12s,border-color .12s,box-shadow .12s}
+.outcome.ch{cursor:pointer;font-family:var(--sans);font-size:15px;letter-spacing:normal;text-transform:none;font-weight:400;min-width:0;flex:unset}
+.outcome.ch:hover{border-color:var(--ink-3);color:var(--ink)}
+.outcome.y{border-left-color:var(--ok)}
+.outcome.n{border-left-color:var(--no)}
+.outcome.x{border-left-color:var(--x)}
+.outcome.rec{background:var(--talk-bg);border-color:var(--talk);border-left-color:var(--talk)}
+.outcome.rec .oc-tag{background:var(--talk);color:#fff}
+.outcome.ch[aria-pressed="true"][data-choice="approve"]{background:var(--ok-bg);border-color:var(--ok);border-left-width:6px;color:var(--ink);box-shadow:0 0 0 2px rgba(47,111,98,.25)}
+.outcome.ch[aria-pressed="true"][data-choice="approve"] .oc-tag{background:var(--ok);color:#fff}
+.outcome.ch[aria-pressed="true"][data-choice="reject"]{background:var(--no-bg);border-color:var(--no);border-left-width:6px;color:var(--ink);box-shadow:0 0 0 2px rgba(166,52,70,.22)}
+.outcome.ch[aria-pressed="true"][data-choice="reject"] .oc-tag{background:var(--no);color:#fff}
+.outcome.ch[aria-pressed="true"][data-x="1"]{background:var(--x-bg);border-color:var(--x);border-left-width:6px;color:var(--ink);box-shadow:0 0 0 2px rgba(90,92,143,.22)}
+.outcome.ch[aria-pressed="true"][data-x="1"] .oc-tag{background:var(--x);color:#fff}
+.oc-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;width:100%}
+.oc-tag{font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.04em;padding:2px 8px;border-radius:999px;background:rgba(127,127,127,.14);color:var(--ink-2)}
+.oc-body{display:block;width:100%}
+.outcome b{display:inline;font-family:var(--mono);font-size:11px;letter-spacing:.09em;text-transform:uppercase;margin:0}
 .outcome.y b{color:var(--ok)}
 .outcome.n b{color:var(--no)}
 .outcome.x b{color:var(--x)}
@@ -241,7 +258,7 @@ function render(){
   visible.forEach(function(it){
     var i = ITEMS.indexOf(it);
     var d = state.decisions[it.id] || '';
-    h += '<div class="item"' + (d ? ' data-choice="' + d + '"' + (ISX[d] ? ' data-x="1"' : '') : '') + '>';
+    h += '<div class="item"' + (d ? ' data-choice="' + d + '"' + (ISX[d] ? ' data-x="1"' : '') : '') + (it.approveBody ? ' data-stacked="1"' : '') + '>';
     h += '<div class="item-head"><span class="num">' + (i+1 < 10 ? '0' : '') + (i+1) + '</span>';
     if(it.edit){
       h += '<div class="edit"><span class="lbl">Proposed edit</span>' + it.edit + '</div></div>';
@@ -250,14 +267,29 @@ function render(){
       h += '<h2>' + it.t + '</h2></div>';
     }
     if(it.guess) h += '<div class="guess"><span class="lbl">My guess: ' + esc(LABEL[it.guess] || it.guess) + '</span>' + (it.guessWhy || '') + '</div>';
+    function ocBtn(cls, key, heading, body, isExtra, meta){
+      var on = d === key;
+      var rec = it.guess === key;
+      var tag = on ? '✓ Selected' : (rec ? '★ Recommended' : 'Click to select');
+      return '<button type="button" class="outcome ' + cls + ' ch' + (rec ? ' rec' : '') + '" data-item="' + it.id + '" data-choice="' + key + '"' +
+             (isExtra ? ' data-x="1"' : '') + ' aria-pressed="' + (on ? 'true' : 'false') + '">' +
+             '<span class="oc-head"><b>' + heading + '</b><span class="oc-tag">' + tag + '</span></span>' +
+             '<span class="oc-body">' + body + '</span>' +
+             (meta ? '<span class="oc-meta">' + meta + '</span>' : '') + '</button>';
+    }
     h += '<div class="outcomes">';
-    h += '<div class="outcome y"><b>If approved</b>' + it.y + '</div>';
-    h += '<div class="outcome n"><b>If rejected</b>' + it.n + '</div>';
+    if(it.approveBody){
+      h += ocBtn('y', 'approve', 'Approve', it.approveBody, false, it.y);
+    } else {
+      h += ocBtn('y', 'approve', 'If approved', it.y, false, '');
+    }
+    h += ocBtn('n', 'reject', it.approveBody ? 'Reject' : 'If rejected', it.n, false, '');
     EXTRA.forEach(function(e){
-      h += '<div class="outcome x"><b>If ' + esc(e.label.toLowerCase()) + '</b>' + ((it.x && it.x[e.key]) || e.outcome) + '</div>';
+      h += ocBtn('x', e.key, 'If ' + esc(e.label.toLowerCase()), ((it.x && it.x[e.key]) || e.outcome), true, '');
     });
     h += '</div>';
-    if(it.ev) h += '<p class="ev">' + it.ev + '</p>';
+    var evHtml = it.approveBody ? (it.supportEv || '') : (it.ev || '');
+    if(evHtml) h += '<p class="ev">' + evHtml + '</p>';
     if(it.picks && it.picks.length){
       h += '<div class="picks"><span class="lbl">' + esc(it.picksLabel || 'Or change to') + '</span>';
       it.picks.forEach(function(w){
@@ -268,10 +300,8 @@ function render(){
       h += '</div>';
     }
     h += '<div class="choices">';
-    KEYS.forEach(function(k){
-      h += '<button class="ch" data-item="' + it.id + '" data-choice="' + k + '"' + (ISX[k] ? ' data-x="1"' : '') + ' aria-pressed="' +
-           (d === k ? 'true' : 'false') + '">' + LABEL[k] + (it.guess === k ? '<span class="mine">my guess</span>' : '') + '</button>';
-    });
+    h += '<button type="button" class="ch" data-item="' + it.id + '" data-choice="discuss" aria-pressed="' +
+         (d === 'discuss' ? 'true' : 'false') + '">' + LABEL.discuss + (it.guess === 'discuss' ? '<span class="mine">my guess</span>' : '') + '</button>';
     h += '</div>';
     h += '<input class="note" data-note="' + it.id + '" placeholder="Add a note for this one (optional)" value="' +
          esc(state.notes[it.id] || '') + '"' + (d === 'discuss' || state.notes[it.id] ? '' : ' hidden') + '>';
