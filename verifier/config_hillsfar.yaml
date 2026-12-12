@@ -1,0 +1,10 @@
+# Hillsfar Campaign Fact-Checking Configuration
+# Note: Hillsfar uses chapters instead of traditional summaries
+campaign_name: "hillsfar"
+campaign_state: "/home/kostadis/src/campaigns/Hillsfar/docs/campaign_state.md"
+summaries_dir: "/home/kostadis/src/campaigns/Hillsfar/docs/chapters/"  # Using chapters directory
+ledger_file: "/home/kostadis/data/fact_check_ledger_hillsfar.md"
+progress_interval: 30  # Print progress every 30 claims (medium-sized document)
+
+# Note: Hillsfar uses (ChNN) citation format instead of [ch X / X.XX]
+# The fact-checking system may need adaptation for optimal results with this campaign
