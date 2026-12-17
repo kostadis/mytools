@@ -191,6 +191,10 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .pk:hover{border-color:var(--ink-3)}
 .pk[aria-pressed="true"]{background:var(--ok-bg);border-color:var(--ok);color:var(--ok)}
 .pk .mine{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.06em;margin-top:2px;color:var(--talk)}
+.pk.rec{background:var(--talk-bg);border-color:var(--talk)}
+.pk.pk-text{display:flex;flex-direction:column;gap:6px;width:100%;text-align:left;border-width:2px;border-left-width:4px}
+.pk .pk-body{font-family:Georgia,serif;font-size:16px;line-height:1.55;white-space:pre-line;overflow-wrap:anywhere;color:var(--ink)}
+.pk[aria-pressed="true"]{background:var(--ok-bg);border-color:var(--ok);color:var(--ok)}
 .note{width:100%;background:var(--ground);border:1px solid var(--rule);border-radius:3px;color:var(--ink);
   font-family:var(--sans);font-size:15px;padding:9px 12px}
 .note::placeholder{color:var(--ink-3)}
@@ -342,8 +346,10 @@ function render(){
       h += '<div class="picks"><span class="lbl">' + esc(it.picksLabel || 'Or change to') + '</span>';
       it.picks.forEach(function(w){
         var on = d === 'pick' && state.picks[it.id] === w;
-        h += '<button class="pk" data-item="' + it.id + '" data-pick="' + esc(w) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
-             esc(w) + (it.guessPick === w ? '<span class="mine">my guess</span>' : '') + '</button>';
+        var rec = it.guessPick === w;
+        var body = it.pickTexts && typeof it.pickTexts[w] === 'string' ? '<span class="pk-body">' + esc(it.pickTexts[w]) + '</span>' : '';
+        h += '<button class="pk' + (rec ? ' rec' : '') + (body ? ' pk-text' : '') + '" data-item="' + it.id + '" data-pick="' + esc(w) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+             '<span class="pk-head">' + esc(w) + '<span class="mine">' + (on ? '✓ Selected' : (rec ? '★ Recommended' : (body ? 'Click to select' : ''))) + '</span></span>' + body + '</button>';
       });
       h += '</div>';
     }

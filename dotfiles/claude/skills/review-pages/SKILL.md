@@ -36,6 +36,8 @@ Omit `--scores` for an unscored review; it is labelled **Not scored**, not 0%. W
 
 Pages hold at most 100 decisions (`--page-size` may reduce that). The builder emits an offline index, numbered pages, distinct page review IDs, separate item/map/score files and a `bundle.json` membership/hash receipt. It rejects changed inputs at an existing output directory, preserving saved decisions. For a changed question or scope, make a new bundle version; retain prior exports and explicit cross-version mappings. Rebuilding identical inputs is a no-op, not a reset.
 
+**Click the option, not a button.** Every option a reviewer can choose renders as its exact text in a box that is itself the click target (mouse, tap, Enter or Space); clicking the chosen box again clears it. This covers named picks (`pickTexts`), Approve (the proposed text) and Reject (the baseline). The recommended option (`guessPick`, otherwise `guess`, default approve) is **orange** with a "★ Recommended" tag, and the reviewer's choice is **green** with "✓ Your choice". Display-only boxes such as the original source passage stay grey. The buttons under each card remain as a fallback. Do not build pages where the reviewer must read the options and then press a separate button (GM rulings 2026-12-06 and 2026-12-16).
+
 Inline Approve/Reject/Discuss and named picks record decisions on the same page. Bulk approval affects only that page's undecided binary items in its score group; it leaves individual choices and items with notes alone.
 
 ## Serve and verify

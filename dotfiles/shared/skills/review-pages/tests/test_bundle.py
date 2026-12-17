@@ -23,6 +23,14 @@ class BundleTests(unittest.TestCase):
     def test_pagination_and_groups(self):
         bundle,m,_=self.create(101);self.assertEqual([len(p['items']) for p in m['pages']],[100,1]);self.assertEqual(len({i for p in m['pages'] for i in p['items']}),101);self.assertNotEqual(m['pages'][0]['reviewId'],m['pages'][1]['reviewId']);self.assertTrue((bundle/'index.html').exists())
         self.tmp.cleanup();self.setUp();_,m,_=self.create(5,True);self.assertEqual([len(p['items']) for p in m['pages']],[2,3])
+    def test_option_text_is_the_click_target_and_recommended_is_marked(self):
+        # The reviewer clicks the option's exact text, not a separate button, and the
+        # recommended option has its own colour (GM request, 2026-12-16).
+        bundle,m,_=self.create(scored=False);page=(bundle/m['pages'][0]['name']/'review.html').read_text()
+        for marker in ('data-box-pick=','data-box-choice=','role="button" tabindex="0"','.full-passage.choice.recommended{','.full-passage.choice.chosen{','★ Recommended','✓ Your choice','function chooseBox(',"event.key==='Enter'"):
+            self.assertIn(marker,page)
+        self.assertIn("box('Approve writes this exact proposed text',proposed,{choice:'approve'})",page)
+        self.assertIn("{pick:label}",page)
     def test_stale_scores_and_keep_meaning(self):
         spec,mapping,scores=self.make_inputs();mapping['item-0']['target']='other.md';put(self.root/'map.json',mapping)
         with self.assertRaisesRegex(ValueError,'scope'):build(self.root/'items.json',self.root/'map.json',self.root/'bad',self.root/'scores.json')
