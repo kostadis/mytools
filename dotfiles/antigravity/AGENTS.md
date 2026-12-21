@@ -97,9 +97,18 @@ When `codebase-memory-mcp` tools are available:
 3. If a project isn't indexed yet, run `index_repository` before relying on graph queries for it.
 4. `auto_index` is off by default, so the graph does not track edits automatically — if `codebase-memory-mcp` returns nothing, or a result looks stale (e.g., after recent edits), fall back to direct search rather than reporting an absence as fact.
 
+## Search `mneme` First for Campaign Content
+
+On mneme-managed campaigns (campaigns with `.mneme/mempalace.yaml`, or where the `mneme` MCP server is available), **always run `mneme mp search` before doing broader campaign searches** (`rg`/grep, `zvec-grep`, `campaign` MCP search, plain `mempalace`, or broad file reads). `mneme` searches the campaign's curated, declared corpus through its authority so results follow the campaign's trust hierarchy.
+
+- **MCP route:** `mneme` server's `search` tool (pass `campaign`, keyword `query`, and `campaign_dir` if name lookup fails). An error is a refusal, not an empty result — report it, and do not fall back to plain `mempalace`.
+- **CLI route:** `mneme mp search <campaign> --dir <campaign_dir> --results 5 -- "<keywords>"` (use `/home/kostadis/.venvs/main/bin/mneme` when `mneme` isn't on `PATH`).
+- **Exception:** when an exact filename, path, or config key is already known, you may read or grep it directly.
+- Treat hits as a search accelerator and verify claimed facts against the authoritative source file before building on them.
+
 ## Search `mempalace` Before Answering From Memory
 
-When `mempalace` MCP tools are configured, treat `mempalace` as the deep archive of past work and **read-only**: search it, never write to it (`mempalace_kg_add`, `mempalace_diary_write`, and `mempalace_add_drawer` are off-limits unless explicitly asked).
+When `mempalace` MCP tools are configured, treat `mempalace` as the deep archive of past work and **read-only**: search it, never write to it (`mempalace_kg_add`, `mempalace_diary_write`, and `mempalace_add_drawer` are off-limits unless explicitly asked). On mneme-managed campaigns, search through `mneme` (above), not plain `mempalace`.
 
 - Search it when the user appeals to history ("remember when", "last time", "we decided", "what did we do about X") or when loaded context does not answer the question.
 - Entry point: `mempalace_search` with **keywords only** in `query` (capped at 250 chars); background goes in `context`. Use `mempalace_search_hierarchical` when flat search returns noise, and `mempalace_kg_query` for relational or time-bound facts.
