@@ -1,0 +1,6 @@
+# Phandalin Campaign Fact-Checking Configuration
+campaign_name: "phandalin"
+campaign_state: "/home/kostadis/phandalin/Phandalin/docs/campaign_state.md"
+summaries_dir: "/home/kostadis/phandalin/Phandalin/docs/summaries/"
+ledger_file: "/home/kostadis/data/fact_check_ledger_two_pass.md"
+progress_interval: 20  # Print progress every 20 claims

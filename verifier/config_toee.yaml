@@ -1,0 +1,6 @@
+# Temple of Elemental Evil Campaign Fact-Checking Configuration
+campaign_name: "toee"
+campaign_state: "/home/kostadis/src/campaigns/toee/docs/campaign_state.md"
+summaries_dir: "/home/kostadis/src/campaigns/toee/docs/summaries/"
+ledger_file: "/home/kostadis/data/fact_check_ledger_toee.md"
+progress_interval: 40  # Print progress every 40 claims (medium-large document with 191+ claims)

@@ -1,0 +1,6 @@
+# Out-of-the-Abyss Campaign Fact-Checking Configuration  
+campaign_name: "out-of-the-abyss"
+campaign_state: "/home/kostadis/out-of-the-abyss/out-of-the-abyss/docs/campaign_state.md"
+summaries_dir: "/home/kostadis/out-of-the-abyss/out-of-the-abyss/docs/summaries/"
+ledger_file: "/home/kostadis/data/fact_check_ledger_oota_two_pass.md"
+progress_interval: 50  # Print progress every 50 claims (larger document)

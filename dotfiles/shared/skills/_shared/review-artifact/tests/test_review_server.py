@@ -166,3 +166,38 @@ def test_cli_out_writes_normalized_json_and_exits_zero(tmp_path):
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == f"1 decided -> {out}"
     assert json.loads(out.read_text(encoding="utf-8"))["decisions"] == {"one": "approve"}
+
+
+def test_display_host_honors_explicit_bind_host_over_tailscale():
+    import serve_review
+    assert serve_review.display_host("192.168.1.85", ts_ip="100.85.194.46") == "192.168.1.85"
+    assert serve_review.display_host("0.0.0.0", ts_ip="100.85.194.46") == "100.85.194.46"
+
+
+def test_dual_servers_share_token_and_decisions_destination(tmp_path):
+    import threading
+    import serve_review
+    page = tmp_path / "page.html"
+    page.write_text("<html><head></head><body>ok</body></html>", encoding="utf-8")
+    items = tmp_path / "items.json"
+    items.write_text(json.dumps(SPEC), encoding="utf-8")
+    out = tmp_path / "decisions.json"
+    config = serve_review.ReviewConfig(page, items, out, "dual-tok-123", SPEC)
+    servers = serve_review.make_servers(config, host="127.0.0.1", port=0, lan_host="127.0.0.1", lan_port=0)
+    assert len(servers) == 2
+    threads = [threading.Thread(target=s.serve_forever, daemon=True) for _, s in servers]
+    for t in threads:
+        t.start()
+    try:
+        for _, srv in servers:
+            status, _, body = request(f"http://127.0.0.1:{srv.server_port}{config.base_path}")
+            assert status == 200
+            assert serve_review.HOSTED_MARKER in body
+        lan_srv = servers[1][1]
+        status, _, _ = request(f"http://127.0.0.1:{lan_srv.server_port}{config.base_path}decisions", data=payload())
+        assert status == 200
+        assert json.loads(out.read_text(encoding="utf-8"))["decisions"] == {"one": "approve"}
+    finally:
+        for _, srv in servers:
+            srv.shutdown()
+            srv.server_close()

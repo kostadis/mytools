@@ -91,11 +91,12 @@ def evidence_html(rows: list[dict]) -> str:
 
 def to_item(card: dict) -> dict:
     prev = card.get("previousDiscussion")
-    ev = ""
+    support = ""
     if prev:
-        ev += f"<b>{E(prev)}</b><br>"
-    ev += f"<pre style=\"white-space:pre-wrap\">{E(card['body'])}</pre>" if card.get("body") else ""
-    ev += evidence_html(card.get("evidence") or [])
+        support += f"<b>{E(prev)}</b><br>"
+    body_html = f"<pre style=\"white-space:pre-wrap;margin:0;font:inherit\">{E(card['body'])}</pre>" if card.get("body") else ""
+    support += evidence_html(card.get("evidence") or [])
+    ev = (f"<b>{E(prev)}</b><br>" if prev else "") + body_html + evidence_html(card.get("evidence") or [])
     item = {
         "id": card["id"],
         "t": E(card["title"]),
@@ -104,6 +105,9 @@ def to_item(card: dict) -> dict:
         "ev": ev or E(card["title"]),
         "members": [m["itemId"] for m in card["members"]],
     }
+    if body_html:
+        item["approveBody"] = body_html
+        item["supportEv"] = support
     if card.get("draftSha256"):
         item["draftSha256"] = card["draftSha256"]
     if card["kind"] == "noise_class":

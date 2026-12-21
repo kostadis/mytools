@@ -16,6 +16,7 @@ import shutil
 import socket
 import subprocess
 import tempfile
+import threading
 from dataclasses import dataclass
 from functools import partial
 from http import HTTPStatus
@@ -145,6 +146,33 @@ def make_server(config: ReviewConfig, host: str, port: int) -> ThreadingHTTPServ
     return server
 
 
+def display_host(host: str, *, ts_ip: str | None = None) -> str:
+    if host not in {"", "0.0.0.0", "::"}:
+        return host
+    resolved = ts_ip if ts_ip is not None else tailscale_ip()
+    return resolved or socket.gethostname()
+
+
+def make_servers(
+    config: ReviewConfig,
+    host: str,
+    port: int,
+    *,
+    lan_host: str | None = None,
+    lan_port: int | None = None,
+) -> list[tuple[str, ThreadingHTTPServer]]:
+    servers: list[tuple[str, ThreadingHTTPServer]] = [("Review URL", make_server(config, host, port))]
+    if lan_host and (lan_host != host or (lan_port is not None and lan_port != port) or port == 0):
+        effective_lan_port = port if lan_port is None else lan_port
+        try:
+            servers.append(("LAN URL", make_server(config, lan_host, effective_lan_port)))
+        except BaseException:
+            for _, srv in servers:
+                srv.server_close()
+            raise
+    return servers
+
+
 def tailscale_ip() -> str | None:
     if not shutil.which("tailscale"):
         return None
@@ -165,6 +193,8 @@ def main() -> int:
     parser.add_argument("--out", required=True, type=Path, help="exact decisions JSON destination")
     parser.add_argument("--host", default="0.0.0.0", help="bind address (default: all interfaces)")
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--lan-host", default=None, help="optional private LAN bind address to serve alongside --host")
+    parser.add_argument("--lan-port", type=int, default=None, help="optional LAN port (defaults to --port)")
     args = parser.parse_args()
 
     try:
@@ -175,20 +205,27 @@ def main() -> int:
         parser.error(str(exc))
     output = args.out.expanduser().resolve()
     config = ReviewConfig(page, items, output, secrets.token_urlsafe(18), spec)
-    server = make_server(config, args.host, args.port)
-    port = server.server_address[1]
-    address = tailscale_ip()
-    if not address:
-        address = args.host if args.host not in {"0.0.0.0", "::"} else socket.gethostname()
-    print(f"Review URL: http://{address}:{port}{config.base_path}", flush=True)
+    servers = make_servers(config, args.host, args.port, lan_host=args.lan_host, lan_port=args.lan_port)
+    for label, srv in servers:
+        bound_host, bound_port = srv.server_address[0], srv.server_address[1]
+        shown = display_host(str(bound_host))
+        print(f"{label}: http://{shown}:{bound_port}{config.base_path}", flush=True)
     print(f"Saves to:   {output}", flush=True)
     print("Keep this terminal open while reviewing. Intended for a tailnet or trusted LAN.", flush=True)
+    bg_threads: list[threading.Thread] = []
+    for _, srv in servers[1:]:
+        thread = threading.Thread(target=srv.serve_forever, daemon=True)
+        thread.start()
+        bg_threads.append(thread)
     try:
-        server.serve_forever()
+        servers[0][1].serve_forever()
     except KeyboardInterrupt:
         print("\nstopped")
     finally:
-        server.server_close()
+        for _, srv in servers[1:]:
+            srv.shutdown()
+        for _, srv in servers:
+            srv.server_close()
     return 0
 
 
