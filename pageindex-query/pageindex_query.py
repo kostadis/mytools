@@ -16,9 +16,14 @@ Env overrides:
     PI_DOC     doc id      (default: first doc in store)
     PI_API     API endpoint (default http://192.168.1.147:8001/v1)
     PI_MODEL   model name    (default openai/qwen3.8-flash-next; auto-falls
-                               back to whatever the endpoint actually serves)
+                               back to whatever the endpoint actually serves.
+                               Non-openai provider prefixes such as
+                               anthropic/... skip PI_API and go to that
+                               provider via LiteLLM, using its *_API_KEY.)
     PI_MAX_TURNS agent turn cap (default 30; large docs can burn
                                through the library default of 10)
+
+    --opus     shortcut for --model anthropic/claude-opus-5-5
 """
 import argparse
 import json
@@ -64,14 +69,33 @@ def _served_models(base_url, timeout=5):
         return []
 
 
+OPUS_MODEL = 'anthropic/claude-opus-5-5'
+
+
+def is_local_model(model):
+    """True if the model should go to the local OpenAI-compatible endpoint.
+
+    Bare names and 'openai/...' names target PI_API. Any other provider
+    prefix (anthropic/, openrouter/, gemini/, ...) is routed natively by
+    LiteLLM, which reads that provider's API key from the environment
+    (e.g. ANTHROPIC_API_KEY).
+    """
+    m = model.removeprefix('litellm/')
+    return '/' not in m or m.startswith('openai/')
+
+
 def resolve_model(args):
     """If the configured model isn't served, fall back to one that is.
 
+    Only applies to local-endpoint models; remote providers are used as-is.
     Memoized per-args so the note is printed once, not once per call site.
     """
     cache = getattr(args, '_resolved_model', None)
     if cache is not None:
         return cache
+    if not is_local_model(args.model):
+        args._resolved_model = args.model
+        return args.model
     wanted = args.model.split('/')[-1]
     served = _served_models(args.base_url)
     if not served or wanted in served:
@@ -87,11 +111,17 @@ def resolve_model(args):
 
 def client(args, need_model=False):
     from pageindex import PageIndexLocalClient
-    return PageIndexLocalClient(
-        storage_path=args.store,
-        chat_model=resolve_model(args) if need_model else args.model,
-        chat_backend={'base_url': args.base_url, 'api_key': 'none'},
-    )
+    model = resolve_model(args) if need_model else args.model
+    backend = None
+    if is_local_model(model):
+        backend = {'base_url': args.base_url, 'api_key': 'none'}
+    else:
+        provider = model.removeprefix('litellm/').split('/', 1)[0]
+        env_key = f"{provider.upper()}_API_KEY"
+        if need_model and not os.environ.get(env_key):
+            sys.exit(f"{model!r} needs {env_key} in the environment")
+    return PageIndexLocalClient(storage_path=args.store, chat_model=model,
+                                chat_backend=backend)
 
 
 def get_tree(c, doc):
@@ -231,12 +261,19 @@ def main():
     ap.add_argument('--store', default=DEFAULTS['store'])
     ap.add_argument('--doc', default=None, help='doc id (default: PI_DOC env or first in store)')
     ap.add_argument('--base-url', default=DEFAULTS['base_url'])
-    ap.add_argument('--model', default=DEFAULTS['model'])
+    ap.add_argument('--model', default=DEFAULTS['model'],
+                    help="model id; 'openai/...' or bare -> local PI_API endpoint, "
+                         "other provider prefixes (e.g. anthropic/...) -> that "
+                         "provider via LiteLLM using its *_API_KEY env var")
+    ap.add_argument('--opus', action='store_true',
+                    help=f'shortcut for --model {OPUS_MODEL} (needs ANTHROPIC_API_KEY)')
     ap.add_argument('--max-turns', type=int,
                     default=int(os.environ.get('PI_MAX_TURNS', 30)),
                     help='agent turn cap for the chat (library default 10; '
                          'big docs need more, default %(default)s)')
     args = ap.parse_args()
+    if args.opus:
+        args.model = OPUS_MODEL
 
     if args.stores:
         do_stores()

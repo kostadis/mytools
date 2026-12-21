@@ -22,7 +22,20 @@ python pageindex_query.py --doc mydoc "Where is the secret door?"
 
 # Question from stdin
 echo "who is the villain?" | python pageindex_query.py --doc mydoc -
+
+# Ask using Claude Opus (Anthropic API) instead of the local endpoint
+export ANTHROPIC_API_KEY=...
+python pageindex_query.py --doc mydoc --opus "Where is the secret door?"
+
+# Any other LiteLLM provider-prefixed model works the same way
+python pageindex_query.py --doc mydoc --model anthropic/claude-sonnet-4-5 "..."
 ```
+
+## Model Routing
+
+- Bare model names and `openai/...` names go to the local OpenAI-compatible endpoint (`PI_API`). If that endpoint doesn't serve the requested model, the tool falls back to one it does serve.
+- Names with any other provider prefix (`anthropic/...`, `openrouter/...`, `gemini/...`) bypass `PI_API`. LiteLLM routes them directly to that provider, using its `<PROVIDER>_API_KEY` env var. The tool exits early with a clear message if that key isn't set.
+- `--opus` is a shortcut for `--model anthropic/claude-opus-5-5`. Large docs at high `--max-turns` can be expensive on remote providers.
 
 ## Environment Variables
 
