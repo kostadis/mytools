@@ -264,12 +264,18 @@ Every mapping, every `Room (not at table)` confirmation and every cue change
 needs an explicit GM answer. Reuse an earlier ruling only when its exact
 sources, turns and mapping still apply.
 
-A batch review page, when the GM chooses one, carries **one card per mapping or
+Count the pending mapping and cue decisions before choosing the channel:
+**three or fewer** go to chat; **more than three** go to a Tailscale review
+page (`build_review.py --save local` + `serve_review.py`, or
+`serve_audio_review.py` when cards carry audio clips per `AUDIO.md`), capped at
+100 items per page (`SERVING.md`). The page carries **one card per mapping or
 cue decision**, each stating what approval and rejection do, with quotes,
-timestamps and uncertainty as evidence. Escape transcript HTML. Cards start
-unmarked and are never pre-filled; a recommendation goes in the card's text.
-An unmarked card stays unresolved. Building or changing a page is never
-approval; only the GM's returned decisions are.
+timestamps, and uncertainty as evidence. Escape transcript HTML. Cards start
+unmarked and are never pre-filled; follow the `CONTRACT.md` Card standard
+(exact relabel in `edit`, recommendation in `guess`/`guessWhy`). An unmarked
+card stays unresolved, and Discuss comes back to chat as one grouped pass.
+Building or changing a page is never approval; only the GM's returned decisions
+validated via `read_decisions.py --in ... --items ...` are.
 
 Persist the explicit decisions to a file and hash it. Before writing final
 names, confirm the sources and turns still match the reviewed versions.

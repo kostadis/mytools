@@ -90,6 +90,24 @@ When a question to the user comes back without a clear, explicit answer — a de
 - Treat only an explicit, affirmative response as a decision. If in doubt whether an answer was really given, ask again and say why.
 - This is the human-checkpoint principle from the LLM Pipeline Design Rule applied to conversation: a timeout is not a checkpoint.
 
+## Harness Runtime Mapping
+
+Canonical shared skills under `shared/skills/` use harness-neutral capability verbs, `$SKILL_ROOT`, and role-based model tiers. In Claude Code, map them as follows:
+
+- **`SKILL_ROOT`:** `~/.claude/skills` (for a skill `<name>`, `SKILL_DIR` = `~/.claude/skills/<name>`).
+- **Ask the user / GM (≤3 items):** use `AskUserQuestion` (or direct chat for free-form text).
+- **Batch review (>3 items):** existing `_shared/review-artifact` callers use `build_review.py --save local` + `serve_review.py` (never claude.ai `--save artifact` for batch review); paginated/scored callers use `/review-pages` (`build_pages.py` + `serve_bundle.py` + `read_results.py`, dual Tailscale + LAN).
+- **File edits:** use `Edit` / `Write`.
+- **Progress tracking:** use `TaskCreate` / `TaskUpdate`.
+- **Subagents:** use `Agent` with `subagent_type` and explicit `model`; never `fork` for isolated chapter runs.
+- **Invoking another skill:** `/<skill-name>`.
+- **Model tiers:**
+  - **Frontier / writer / adjudication:** `opus` (`claude-code`).
+  - **Standard / synthesis:** `sonnet`.
+  - **Fast / mechanical:** `haiku` (never for session summaries).
+- **Hard summary-writer ban:** Never use `haiku` (or any small/lite tier) to draft, rewrite, expand, or delegate a session summary, including via CLI default, batch worker, or fallback.
+- **Model & backend discipline:** Never silently fall back or inherit another harness's default; honor the user's explicit backend, model, and reasoning effort.
+
 @RTK.md
 # graphify
 - **graphify** (`~/.claude/skills/graphify/SKILL.md`) - any input to knowledge graph. Trigger: `/graphify`

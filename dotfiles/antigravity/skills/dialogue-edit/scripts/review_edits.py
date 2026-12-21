@@ -1,1 +1,0 @@
-../../../../shared/skills/dialogue-edit/scripts/review_edits.py

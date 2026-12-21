@@ -1,1 +1,0 @@
-../../../../shared/skills/speaker-attribution-text/references/evidence.md

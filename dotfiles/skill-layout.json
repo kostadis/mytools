@@ -1,44 +1,57 @@
 {
   "shared_skills": [
     "_shared",
+    "audio-to-vtt",
+    "batch-chapters",
+    "campaign-chapter-review",
+    "campaign-prep",
+    "campaign-recall",
+    "chapter-enhance",
+    "chapter-summarise",
+    "cognee-quickstart",
+    "consistency-check",
+    "corpus-gaps",
     "dialogue-edit",
+    "drive-consolidate",
+    "drive-consolidate-links",
+    "enhance-summary",
+    "ensemble-alias-review",
+    "ensemble-type-merge",
+    "entity-triage",
+    "fable-narration",
+    "gmassist-precheck",
     "grounding-refresh",
+    "module-inventory",
     "no-mech",
+    "pdf-table-markdown",
+    "registry-cleanup",
     "remove-recap",
     "review-pages",
+    "scene-extract",
+    "scrub",
+    "session-doc-run",
+    "session-summary-consistency",
+    "spark-status",
+    "spark-status-conform",
     "speaker-attribution",
     "speaker-attribution-text",
     "staged-consistency",
+    "style-examples",
     "summary-native-npc-delta",
+    "table-book-cli",
     "tailscale-publish",
+    "transcript-rebuild",
+    "voice-critic",
+    "voice-examples",
+    "voice-file",
+    "voice-smooth",
     "vtt-spell-pass"
   ],
   "intentional_adapters": {
-    "paired": [
-      "campaign-prep/SKILL.md",
-      "consistency-check/SKILL.md",
-      "dialogue-edit/SKILL.md",
-      "dialogue-edit/references/review-and-apply.md",
-      "dialogue-edit/tests/test_review_edits.py",
-      "enhance-summary/SKILL.md",
-      "grounding-refresh/SKILL.md",
-      "no-mech/SKILL.md",
-      "remove-recap/SKILL.md",
-      "review-pages/SKILL.md",
-      "scene-extract/SKILL.md",
-      "session-summary-consistency/SKILL.md",
-      "speaker-attribution-text/SKILL.md",
-      "speaker-attribution/SKILL.md",
-      "staged-consistency/SKILL.md",
-      "summary-native-npc-delta/SKILL.md",
-      "tailscale-publish/SKILL.md",
-      "voice-critic/SKILL.md",
-      "voice-smooth/SKILL.md",
-      "vtt-spell-pass/SKILL.md"
-    ],
+    "paired": [],
     "claude_only": [],
     "codex_only": [
-      "_shared/batch-chapters/SKILL.md",
+      "campaign-chapter-review/agents/openai.yaml",
       "campaign-prep/agents/openai.yaml",
       "dialogue-edit/agents/openai.yaml",
       "grounding-refresh/agents/openai.yaml",
@@ -51,11 +64,10 @@
       "voice-critic/agents/openai.yaml"
     ],
     "antigravity_only": [],
-    "claude_antigravity": [
-      "batch-chapters/SKILL.md"
-    ],
-    "codex_antigravity": [
-      "voice-critic/references/checks-and-report.md"
-    ]
+    "claude_antigravity": [],
+    "codex_antigravity": []
+  },
+  "leakage_allowlist": {
+    "_shared/review-artifact/CONTRACT.md": "Documents legacy --save artifact CLI flag and harness transport history."
   }
 }

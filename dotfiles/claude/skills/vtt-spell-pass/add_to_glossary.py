@@ -1,1 +1,0 @@
-../../../shared/skills/vtt-spell-pass/add_to_glossary.py

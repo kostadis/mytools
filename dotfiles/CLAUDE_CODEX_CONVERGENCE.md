@@ -1,6 +1,8 @@
 # Claude and Codex dotfile convergence
 
-**Status: implemented.** The six-step migration is complete on the
+> **Superseded (2026-12-10):** The per-harness `SKILL.md` adapter model documented below has been superseded by canonical harness-neutral skills under `dotfiles/shared/skills/` backed by each harness's global `## Harness Runtime Mapping` (`claude/CLAUDE.md`, `codex/AGENTS.md`, `antigravity/AGENTS.md`). All 45 portable skills now live canonically in `dotfiles/shared/skills/` and are symlinked into Claude, Codex, and Antigravity (only 3 `claude-only` skills remain outside `shared/`), enforced by `dotfiles/check-skill-layout.py`'s layout and harness-leakage checks. See `docs/superpowers/specs/2026-12-08-dotfiles-skills-leverage-design.md` for the active architecture. This file is kept for historical context on the earlier shared-helpers migration.
+
+**Status (historical):** The earlier six-step migration completed on the
 `codex/claude-codex-sync` integration branch. CI enforces the canonical layout
 and exercises safe Codex link management.
 

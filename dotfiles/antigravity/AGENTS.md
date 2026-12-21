@@ -45,6 +45,24 @@ When a question to the user comes back without a clear, explicit answer — a de
 - Treat only an explicit, affirmative response as a decision. If in doubt whether an answer was really given, ask again and say why.
 - This is the human-checkpoint principle from the LLM Pipeline Design Rule applied to conversation: a timeout is not a checkpoint.
 
+## Harness Runtime Mapping
+
+Canonical shared skills under `shared/skills/` use harness-neutral capability verbs, `$SKILL_ROOT`, and role-based model tiers. In Antigravity, map them as follows:
+
+- **`SKILL_ROOT`:** `~/.gemini/config/skills` (for a skill `<name>`, `SKILL_DIR` = `~/.gemini/config/skills/<name>`).
+- **Ask the user / GM (≤3 items):** use `ask_question` (or direct chat for free-form / yes-no questions).
+- **Batch review (>3 items):** existing `_shared/review-artifact` callers use `build_review.py --save local` + `serve_review.py`; paginated/scored callers use `/review-pages` (`build_pages.py` + `serve_bundle.py` + `read_results.py`, dual Tailscale + LAN).
+- **File edits:** use `edit_file` / `write_file`.
+- **Progress tracking:** use `update_steps`.
+- **Subagents:** use `invoke_subagent` with an explicit `Role` and `Model`.
+- **Invoking another skill:** `/<skill-name>`.
+- **Model tiers:**
+  - **Frontier / writer / adjudication:** `pro` / active frontier session model (for CampaignGenerator CLIs, pass the user's explicit `--backend` and `--model`).
+  - **Standard / synthesis:** `inherit` / `pro` (or user's explicit CLI model).
+  - **Fast / mechanical:** `flash` / `flash_lite` (never for session summaries).
+- **Hard summary-writer ban:** Never use `flash_lite`, `flash`, or any small/lite tier to draft, rewrite, expand, or delegate a session summary, including via CLI default, batch worker, or fallback.
+- **Model & backend discipline:** Never silently fall back or inherit another harness's default; honor the user's explicit backend, model, and reasoning effort.
+
 ## Local AI Hardware Exploration & Private Spark Infrastructure
 
 The user owns two DGX Spark hosts — Spark 1 (`spark1`, `192.168.1.147`) and Spark 2 (`spark2`, `192.168.1.121`) — which are the user's private AI infrastructure. For user-authorized tasks, processing their project and campaign data on these hosts is authorized; do not repeatedly ask permission solely because a request crosses the LAN to these hosts. This does not authorize unrelated transfers, third-party services, destructive actions, or arbitrary deployment changes. Prefer host aliases (`spark1`, `spark2`) over raw IPs when referencing them in scripts or docs.
@@ -79,9 +97,18 @@ When `codebase-memory-mcp` tools are available:
 3. If a project isn't indexed yet, run `index_repository` before relying on graph queries for it.
 4. `auto_index` is off by default, so the graph does not track edits automatically — if `codebase-memory-mcp` returns nothing, or a result looks stale (e.g., after recent edits), fall back to direct search rather than reporting an absence as fact.
 
+## Search `mneme` First for Campaign Content
+
+On mneme-managed campaigns (campaigns with `.mneme/mempalace.yaml`, or where the `mneme` MCP server is available), **always run `mneme mp search` before doing broader campaign searches** (`rg`/grep, `zvec-grep`, `campaign` MCP search, plain `mempalace`, or broad file reads). `mneme` searches the campaign's curated, declared corpus through its authority so results follow the campaign's trust hierarchy.
+
+- **MCP route:** `mneme` server's `search` tool (pass `campaign`, keyword `query`, and `campaign_dir` if name lookup fails). An error is a refusal, not an empty result — report it, and do not fall back to plain `mempalace`.
+- **CLI route:** `mneme mp search <campaign> --dir <campaign_dir> --results 5 -- "<keywords>"` (use `/home/kostadis/.venvs/main/bin/mneme` when `mneme` isn't on `PATH`).
+- **Exception:** when an exact filename, path, or config key is already known, you may read or grep it directly.
+- Treat hits as a search accelerator and verify claimed facts against the authoritative source file before building on them.
+
 ## Search `mempalace` Before Answering From Memory
 
-When `mempalace` MCP tools are configured, treat `mempalace` as the deep archive of past work and **read-only**: search it, never write to it (`mempalace_kg_add`, `mempalace_diary_write`, and `mempalace_add_drawer` are off-limits unless explicitly asked).
+When `mempalace` MCP tools are configured, treat `mempalace` as the deep archive of past work and **read-only**: search it, never write to it (`mempalace_kg_add`, `mempalace_diary_write`, and `mempalace_add_drawer` are off-limits unless explicitly asked). On mneme-managed campaigns, search through `mneme` (above), not plain `mempalace`.
 
 - Search it when the user appeals to history ("remember when", "last time", "we decided", "what did we do about X") or when loaded context does not answer the question.
 - Entry point: `mempalace_search` with **keywords only** in `query` (capped at 250 chars); background goes in `context`. Use `mempalace_search_hierarchical` when flat search returns noise, and `mempalace_kg_query` for relational or time-bound facts.

@@ -426,13 +426,14 @@ class DeadCodeTests(unittest.TestCase):
 class DocTests(unittest.TestCase):
     """Finding 4."""
 
-    def test_npc_loop_section_appears_once_and_names_both_transports(self):
+    def test_npc_loop_section_appears_once_and_uses_harness_neutral_local_transport(self):
         doc = (DOTFILES / "shared/skills/grounding-refresh/references/review-and-apply.md").read_text(encoding="utf-8")
         self.assertEqual(doc.count("## The NPC verification review loop (card contract)"), 1)
-        self.assertNotIn("~/.codex", doc.split("## The NPC verification review loop")[1].split("\n## ")[0].replace(
-            "${CODEX_HOME:-~/.codex}", ""))
-        for needle in ("--html saved.html", "--save local", "--in decisions.json --items items.json"):
-            self.assertIn(needle, doc)
+        section = doc.split("## The NPC verification review loop")[1].split("\n## ")[0]
+        for forbidden in ("~/.claude", "~/.codex", "--html saved.html"):
+            self.assertNotIn(forbidden, section)
+        for needle in ("$SKILL_ROOT/_shared/review-artifact/", "--save local", "--in decisions.json --items items.json"):
+            self.assertIn(needle, section)
 
 
 if __name__ == "__main__":

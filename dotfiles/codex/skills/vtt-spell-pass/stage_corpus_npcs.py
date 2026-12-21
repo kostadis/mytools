@@ -1,1 +1,0 @@
-../../../shared/skills/vtt-spell-pass/stage_corpus_npcs.py
