@@ -37,12 +37,16 @@ All code changes across all projects follow this workflow unless the user explic
 4. Commit to the branch only after the user confirms the result.
 5. Push, open a PR, and merge to `main` only when the user explicitly asks.
 
-## An Unanswered Question Is Not a Decision
+## An Unanswered Question Is Not a Decision — If the User Doesn't Answer, Wait
 
-When a question to the user comes back without a clear, explicit answer — a default or "recommended" option appears selected, the response is ambiguous, the question timed out, or the user was simply taking time — do NOT proceed as if the user decided. Re-ask and wait for an explicit answer.
+**If the user does not answer, you wait.** Stop calling tools and end your turn so the session stays idle indefinitely until the user explicitly replies.
 
+When a question to the user comes back without a clear, explicit answer — a default or "recommended" option appears selected, the response is ambiguous, the question timed out, or the user was simply taking time — do NOT proceed as if the user decided. Restate the question in plain chat text, end your turn with **no tool calls**, and wait for an explicit answer.
+
+- **In Antigravity, do NOT use `ask_question` for user decisions or checkpoints:** `ask_question` has an internal ~45-minute UI timeout that silently auto-submits option 1 (`A1`) as if the user clicked it, and immediately auto-submits `A1` (with no `Duration:` line) on follow-up calls while the user is away. Ask in plain chat text with numbered/lettered options and end your turn so there is no timer.
+- If `ask_question` is ever triggered and returns option 1 after a long wait (`≥ 40m`) or without a `Duration:` line, treat it as a **timeout (unanswered)**, drop back to plain chat text, and **stop and wait** — never call `ask_question` again in a loop while the user is away.
 - Never fill in a recommended choice on the user's behalf. "The user was taking too long" is never a reason to decide for them.
-- Treat only an explicit, affirmative response as a decision. If in doubt whether an answer was really given, ask again and say why.
+- Treat only an explicit, affirmative response as a decision. If in doubt whether an answer was really given, ask again in plain chat and say why, then wait.
 - This is the human-checkpoint principle from the LLM Pipeline Design Rule applied to conversation: a timeout is not a checkpoint.
 
 ## Harness Runtime Mapping
@@ -50,7 +54,7 @@ When a question to the user comes back without a clear, explicit answer — a de
 Canonical shared skills under `shared/skills/` use harness-neutral capability verbs, `$SKILL_ROOT`, and role-based model tiers. In Antigravity, map them as follows:
 
 - **`SKILL_ROOT`:** `~/.gemini/config/skills` (for a skill `<name>`, `SKILL_DIR` = `~/.gemini/config/skills/<name>`).
-- **Ask the user / GM (≤3 items):** use `ask_question` (or direct chat for free-form / yes-no questions).
+- **Ask the user / GM (≤3 items):** ask directly in plain chat text with numbered/lettered options and end your turn with no tool calls so the session waits indefinitely (do **not** use `ask_question`, which auto-submits option 1 on timeout).
 - **Batch review (>3 items):** existing `_shared/review-artifact` callers use `build_review.py --save local` + `serve_review.py`; paginated/scored callers use `/review-pages` (`build_pages.py` + `serve_bundle.py` + `read_results.py`, dual Tailscale + LAN).
 - **File edits:** use `edit_file` / `write_file`.
 - **Progress tracking:** use `update_steps`.
