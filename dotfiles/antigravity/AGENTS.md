@@ -101,14 +101,16 @@ When `codebase-memory-mcp` tools are available:
 3. If a project isn't indexed yet, run `index_repository` before relying on graph queries for it.
 4. `auto_index` is off by default, so the graph does not track edits automatically — if `codebase-memory-mcp` returns nothing, or a result looks stale (e.g., after recent edits), fall back to direct search rather than reporting an absence as fact.
 
-## Search `mneme` First for Campaign Content
+## Search `mneme` First for Campaign Facts (Hard Rule)
 
-On mneme-managed campaigns (campaigns with `.mneme/mempalace.yaml`, or where the `mneme` MCP server is available), **always run `mneme mp search` before doing broader campaign searches** (`rg`/grep, `zvec-grep`, `campaign` MCP search, plain `mempalace`, or broad file reads). `mneme` searches the campaign's curated, declared corpus through its authority so results follow the campaign's trust hierarchy.
+On mneme-managed campaigns (campaigns with `.mneme/corpus.yaml` or `.mneme/mempalace.yaml`, or where the `mneme` MCP server is available), **always search `mneme` first for campaign facts** before using any other search or discovery route (`zvec-grep`, `rg`/grep, `campaign` or `provenance` MCP servers, plain `mempalace`, or broad file reads).
 
-- **MCP route:** `mneme` server's `search` tool (pass `campaign`, keyword `query`, and `campaign_dir` if name lookup fails). An error is a refusal, not an empty result — report it, and do not fall back to plain `mempalace`.
-- **CLI route:** `mneme mp search <campaign> --dir <campaign_dir> --results 5 -- "<keywords>"` (use `/home/kostadis/.venvs/main/bin/mneme` when `mneme` isn't on `PATH`).
-- **Exception:** when an exact filename, path, or config key is already known, you may read or grep it directly.
-- Treat hits as a search accelerator and verify claimed facts against the authoritative source file before building on them.
+- **Why:** `mneme` searches only the campaign's GM-declared corpus (`.mneme/corpus.yaml`), honoring `.mneme/corpus.rulings.yaml` exclusions and the campaign's trust hierarchy (`authoritative` vs `reference`). Raw disk searches (`rg`, `zvec-grep`, file globs) and plain `mempalace` bypass those rulings and pull superseded drafts, pipeline intermediates, and unplayed overlays as if they were canon.
+- **MCP route:** `mneme` server's `search` tool — pass `campaign`, keyword-only `query` (not full sentences), and `campaign_dir` (the absolute campaign path) when name lookup fails on this host. Optional filters: `wing`, `room`, `results`, `since`, `before`. An `{error}` response is a refusal, not an empty result — report it, and **never** fall back to plain `mempalace`.
+- **CLI route:** `mneme mp search <campaign> --dir <campaign_dir> --results 5 -- "<keywords>"` (use `/home/kostadis/.venvs/main/bin/mneme` when `mneme` isn't on `PATH`; always pass `--dir <campaign_dir>`).
+- **Subagents included:** This rule binds both the main agent and every delegated subagent (`research`, `self`, custom subagents). When delegating campaign research or review to a subagent, instruct it in its prompt to query `mneme` first for campaign facts before falling back to `rg` or direct file reads.
+- **Narrow exception:** When an exact filename, path, or configuration key is already known (or you are verifying a source file cited by a `mneme` hit), you may read or grep that exact path directly.
+- **Verify before building:** Treat `mneme` hits as a trust-aware search accelerator and verify claimed facts against the cited authoritative source file before building on them.
 
 ## Search `mempalace` Before Answering From Memory
 
@@ -124,7 +126,7 @@ When GitHub MCP tools are available, use them for GitHub API operations (PRs, is
 
 ## zvec-grep
 
-When `zvec_grep` MCP tools are available, choose the evidence source before the retrieval mode:
+When `zvec_grep` MCP tools are available, choose the evidence source before the retrieval mode (**except on mneme-managed campaigns, where `mneme` is always the first search for campaign facts — see above**):
 
 ### Workspace evidence
 - Use the current workspace as the evidence source when the user asks about local material, prior context establishes it as relevant, or the question concerns how the current project works — even if the workspace is not mentioned explicitly.

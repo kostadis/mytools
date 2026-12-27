@@ -49,9 +49,20 @@ For most tasks, calling the Anthropic API would be faster, smarter, and cheaper 
 3. If a project isn't indexed yet, run `index_repository` before relying on graph queries for it.
 4. `auto_index` is off by default, so the graph does not track edits automatically — if `codebase-memory-mcp` returns nothing, or a result looks stale (e.g. after recent edits), fall back to Grep/Glob rather than reporting an absence as fact.
 
+## Search `mneme` First for Campaign Facts (Hard Rule)
+
+On mneme-managed campaigns (campaigns with `.mneme/corpus.yaml` or `.mneme/mempalace.yaml`, or where the `mneme` MCP server is registered), **always search `mneme` first for campaign facts** before using any other search or discovery route (`zvec-grep`, Grep/`rg`, `campaign` or `provenance` MCP servers, plain `mempalace`, or broad file reads).
+
+- **Why:** `mneme` searches only the campaign's GM-declared corpus (`.mneme/corpus.yaml`), honoring `.mneme/corpus.rulings.yaml` exclusions and the campaign's trust hierarchy (`authoritative` vs `reference`). Raw disk searches (`rg`, `zvec-grep`, Glob) and plain `mempalace` bypass those rulings and pull superseded drafts, pipeline intermediates, and unplayed overlays as if they were canon.
+- **MCP route:** `mneme` server's `search` tool (`mcp__mneme__search`) — pass `campaign`, keyword-only `query` (not full sentences), and `campaign_dir` (the absolute campaign path) when name lookup fails on this host. Optional filters: `wing`, `room`, `results`, `since`, `before`. An `{error}` response is a refusal, not an empty result — report it, and **never** fall back to plain `mempalace`.
+- **CLI route:** `mneme mp search <campaign> --dir <campaign_dir> --results 5 -- "<keywords>"` (use `/home/kostadis/.venvs/main/bin/mneme` when `mneme` isn't on `PATH`; always pass `--dir <campaign_dir>`).
+- **Subagents included:** This rule binds both the main agent and every delegated subagent (`Agent`). When delegating campaign research or review to a subagent, instruct it in its prompt to query `mneme` first for campaign facts before falling back to Grep/`rg` or direct file reads.
+- **Narrow exception:** When an exact filename, path, or configuration key is already known (or you are verifying a source file cited by a `mneme` hit), you may read or grep that exact path directly.
+- **Verify before building:** Treat `mneme` hits as a trust-aware search accelerator and verify claimed facts against the cited authoritative source file before building on them.
+
 ## Search mempalace Before Answering From Memory
 
-mempalace (`mcp__mempalace__*`) is the deep archive of past work. It is **read-only for you**: search it, never write to it. It is populated by a separate process — `mempalace_kg_add`, `mempalace_diary_write`, and `mempalace_add_drawer` are off-limits unless I explicitly ask.
+mempalace (`mcp__mempalace__*`) is the deep archive of past work. It is **read-only for you**: search it, never write to it. It is populated by a separate process — `mempalace_kg_add`, `mempalace_diary_write`, and `mempalace_add_drawer` are off-limits unless I explicitly ask. (**On mneme-managed campaigns, always search through `mneme` above, never plain `mempalace`.**)
 
 The auto-loaded `MEMORY.md` files are an index, not the archive. They hold a handful of facts; mempalace holds the rest. MEMORY.md being silent on a topic is not evidence the topic is undocumented.
 

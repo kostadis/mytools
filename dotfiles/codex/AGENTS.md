@@ -59,3 +59,14 @@ Canonical shared skills under `shared/skills/` use harness-neutral capability ve
   - **Fast / mechanical:** small/fast tier (never for session summaries).
 - **Hard summary-writer ban:** Never use a small/lite tier to draft, rewrite, expand, or delegate a session summary, including via CLI default, batch worker, or fallback; require Astra or the user's explicitly selected frontier writer.
 - **Model & backend discipline:** Never silently fall back or inherit another harness's default; honor the user's explicit backend, model, and reasoning effort.
+
+## Search `mneme` First for Campaign Facts (Hard Rule)
+
+On mneme-managed campaigns (campaigns with `.mneme/corpus.yaml` or `.mneme/mempalace.yaml`, or where the `mneme` MCP server is available), **always search `mneme` first for campaign facts** before using any other search or discovery route (`zvec-grep`, `rg`/grep, `campaign` or `provenance` MCP servers, plain `mempalace`, or broad file reads).
+
+- **Why:** `mneme` searches only the campaign's GM-declared corpus (`.mneme/corpus.yaml`), honoring `.mneme/corpus.rulings.yaml` exclusions and the campaign's trust hierarchy (`authoritative` vs `reference`). Raw disk searches (`rg`, `zvec-grep`, globs) and plain `mempalace` bypass those rulings and pull superseded drafts, pipeline intermediates, and unplayed overlays as if they were canon.
+- **MCP route:** `mneme` server's `search` tool — pass `campaign`, keyword-only `query` (not full sentences), and `campaign_dir` (the absolute campaign path) when name lookup fails on this host. Optional filters: `wing`, `room`, `results`, `since`, `before`. An `{error}` response is a refusal, not an empty result — report it, and **never** fall back to plain `mempalace`.
+- **CLI route:** `mneme mp search <campaign> --dir <campaign_dir> --results 5 -- "<keywords>"` (use `/home/kostadis/.venvs/main/bin/mneme` when `mneme` isn't on `PATH`; always pass `--dir <campaign_dir>`).
+- **Subagents included:** This rule binds both the main agent and every delegated subagent. When delegating campaign research or review to a subagent, instruct it in its prompt to query `mneme` first for campaign facts before falling back to `rg` or direct file reads.
+- **Narrow exception:** When an exact filename, path, or configuration key is already known (or you are verifying a source file cited by a `mneme` hit), you may read or grep that exact path directly.
+- **Verify before building:** Treat `mneme` hits as a trust-aware search accelerator and verify claimed facts against the cited authoritative source file before building on them.
