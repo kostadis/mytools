@@ -82,12 +82,15 @@ Rationale: the MCP path avoids the Bash permission surface entirely. `gh pr merg
 is liable to be blocked by the auto-mode permission classifier mid-task, where
 `mcp__github__merge_pull_request` goes through cleanly.
 
-## An Unanswered Question Is Not a Decision
+## An Unanswered Question Is Not a Decision — If the User Doesn't Answer, Wait
 
-When a question to the user comes back without a clear, explicit answer — a default or "recommended" option appears selected, the response is ambiguous, the question timed out, or the user was simply taking time — do NOT proceed as if the user decided. Re-ask and wait for an explicit answer.
+**If the user does not answer, you wait.** Stop calling tools and end your turn so the session stays idle indefinitely until the user explicitly replies.
 
+When a question to the user comes back without a clear, explicit answer — a default or "recommended" option appears selected, the response is ambiguous, a question widget timed out, or the user was simply taking time — do NOT proceed as if the user decided. Restate the question in plain chat text, end your turn with **no tool calls**, and wait for an explicit answer.
+
+- Never rely on an interactive question tool that auto-submits a default/first choice on timeout; if a question widget times out or returns without unmistakable user input, switch to plain chat text and stop so no timer runs.
 - Never fill in a recommended choice on the user's behalf. "The user was taking too long" is never a reason to decide for them.
-- Treat only an explicit, affirmative response as a decision. If in doubt whether an answer was really given, ask again and say why.
+- Treat only an explicit, affirmative response as a decision. If in doubt whether an answer was really given, ask again in plain chat and say why, then wait.
 - This is the human-checkpoint principle from the LLM Pipeline Design Rule applied to conversation: a timeout is not a checkpoint.
 
 ## Harness Runtime Mapping
@@ -95,7 +98,7 @@ When a question to the user comes back without a clear, explicit answer — a de
 Canonical shared skills under `shared/skills/` use harness-neutral capability verbs, `$SKILL_ROOT`, and role-based model tiers. In Claude Code, map them as follows:
 
 - **`SKILL_ROOT`:** `~/.claude/skills` (for a skill `<name>`, `SKILL_DIR` = `~/.claude/skills/<name>`).
-- **Ask the user / GM (≤3 items):** use `AskUserQuestion` (or direct chat for free-form text).
+- **Ask the user / GM (≤3 items):** ask directly in plain chat text with numbered/lettered options and end your turn to wait indefinitely (or `AskUserQuestion` only when it blocks without auto-selecting a timeout default).
 - **Batch review (>3 items):** existing `_shared/review-artifact` callers use `build_review.py --save local` + `serve_review.py` (never claude.ai `--save artifact` for batch review); paginated/scored callers use `/review-pages` (`build_pages.py` + `serve_bundle.py` + `read_results.py`, dual Tailscale + LAN).
 - **File edits:** use `Edit` / `Write`.
 - **Progress tracking:** use `TaskCreate` / `TaskUpdate`.
