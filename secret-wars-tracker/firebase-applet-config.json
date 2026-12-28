@@ -1,0 +1,11 @@
+{
+  "apiKey": "AIzaSyBmFSgi4n0QsNIfyetbJzC0etSahJCx7WY",
+  "appId": "1:1088804528567:web:9f4aac86d1ce260130c832",
+  "authDomain": "ethereal-container-06t0w.firebaseapp.com",
+  "messagingSenderId": "1088804528567",
+  "projectId": "ethereal-container-06t0w",
+  "projectNumber": "1088804528567",
+  "storageBucket": "ethereal-container-06t0w.firebasestorage.app",
+  "version": "2",
+  "firestoreDatabaseId": "secret-wars-tracker-db"
+}

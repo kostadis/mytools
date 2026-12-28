@@ -1,0 +1,263 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// 1. Collection /trackers/{trackerId} (ID: "tracker-{ownerUid}"):
+//    - ownerId: string (required, immutable, <= 128, == request.auth.uid on create)
+//    - ownerEmail: string (required, immutable, valid lowercase email <= 254, == verified auth email on create)
+//    - partnerEmail: string (required, '' or valid lowercase email <= 254 != ownerEmail)
+//    - title: string (required, 1..80)
+//    - reader1Name: string (required, 1..30)
+//    - reader1Color: string (required, enum: blue|emerald|amber|rose|violet)
+//    - reader2Name: string (required, 1..30)
+//    - reader2Color: string (required, enum: blue|emerald|amber|rose|violet)
+//    - reader1Done: list (required, unique issue IDs, size <= 300)
+//    - reader2Done: list (required, unique issue IDs, size <= 300)
+//    - essentialOverrides: map of issueId -> bool (required, keys <= 300, boolean values only)
+//    - createdAt: timestamp (required, immutable)
+//    - updatedAt: timestamp (required)
+//
+// 2. Collection /issueNotes/{noteId} (ID: "{trackerId}__{issueId}__{readerSlot}"):
+//    - trackerId: string (required, immutable, FK to /trackers/{trackerId}, 1..128, [A-Za-z0-9_-]+)
+//    - ownerId: string (required, immutable, == parent tracker ownerId, 1..128)
+//    - partnerEmail: string (required, == parent tracker partnerEmail, '' or valid lowercase email <= 254)
+//    - authorId: string (required, immutable, == request.auth.uid on create, 1..128)
+//    - readerSlot: string (required, immutable, 'reader1' or 'reader2')
+//    - issueId: string (required, immutable, 1..120, [A-Za-z0-9_-]+)
+//    - issueLabel: string (required, immutable, 1..120)
+//    - rating: int (required, 0..5)
+//    - comment: string (required, 0..500; rating > 0 or comment.size() > 0)
+//    - createdAt: timestamp (required, immutable)
+//    - updatedAt: timestamp (required)
+//
+// Access Matrix:
+// - /trackers/{trackerId}:
+//     get, list: owner (ownerId == auth.uid) OR verified partner (partnerEmail == verified auth email.lower())
+//     create: verified authenticated user creating deterministic ID "tracker-{auth.uid}" with ownerId == auth.uid and ownerEmail == verified email.lower()
+//     update: owner -> mutable [title, partnerEmail, reader1Name, reader1Color, reader2Name, reader2Color, reader1Done, reader2Done, essentialOverrides, updatedAt];
+//             verified partner -> mutable [reader2Done, reader2Name, reader2Color, essentialOverrides, updatedAt]
+//     delete: owner only
+// - /issueNotes/{noteId}:
+//     get, list: owner (ownerId == auth.uid) OR verified partner (partnerEmail == verified auth email.lower())
+//     create: parent tracker owner (either readerSlot) OR parent tracker verified partner (readerSlot == 'reader2' only),
+//             deterministic ID "{trackerId}__{issueId}__{readerSlot}", parent exists/get check
+//     update: author (rating, comment, updatedAt; owner-author may also sync partnerEmail matching parent tracker getAfter)
+//             OR tracker owner syncing [partnerEmail, updatedAt] matching parent tracker getAfter on partner notes
+//     delete: tracker owner OR verified partner who authored the note
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function hasVerifiedEmail() {
+      return isAuthenticated()
+        && ('email' in request.auth.token)
+        && request.auth.token.email is string
+        && request.auth.token.get('email_verified', false) == true;
+    }
+
+    function authEmailLower() {
+      return request.auth.token.email.lower();
+    }
+
+    function isVerifiedPartnerData(data) {
+      return hasVerifiedEmail()
+        && data.partnerEmail is string
+        && data.partnerEmail != ''
+        && data.partnerEmail == authEmailLower();
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string
+        && email.size() <= 254
+        && email == email.lower()
+        && email.matches("^[a-z0-9._%+-]+@[a-z0-9.-]+[.][a-z]{2,}$");
+    }
+
+    function isValidOptionalEmail(email) {
+      return email is string && (email == '' || isValidEmail(email));
+    }
+
+    function isValidReaderColor(color) {
+      return color is string && color.matches("^(blue|emerald|amber|rose|violet)$");
+    }
+
+    function isValidIdentifier(val, maxLen) {
+      return val is string
+        && val.size() > 0
+        && val.size() <= maxLen
+        && val.matches("^[A-Za-z0-9_-]+$");
+    }
+
+    function isValidTracker(data) {
+      return data.keys().hasAll([
+          'ownerId', 'ownerEmail', 'partnerEmail', 'title',
+          'reader1Name', 'reader1Color', 'reader2Name', 'reader2Color',
+          'reader1Done', 'reader2Done', 'essentialOverrides',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'ownerEmail', 'partnerEmail', 'title',
+          'reader1Name', 'reader1Color', 'reader2Name', 'reader2Color',
+          'reader1Done', 'reader2Done', 'essentialOverrides',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() > 0 && data.ownerId.size() <= 128
+        && isValidEmail(data.ownerEmail)
+        && isValidOptionalEmail(data.partnerEmail)
+        && (data.partnerEmail == '' || data.partnerEmail != data.ownerEmail)
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 80
+        && data.reader1Name is string && data.reader1Name.size() > 0 && data.reader1Name.size() <= 30
+        && isValidReaderColor(data.reader1Color)
+        && data.reader2Name is string && data.reader2Name.size() > 0 && data.reader2Name.size() <= 30
+        && isValidReaderColor(data.reader2Color)
+        && data.reader1Done is list && data.reader1Done.size() <= 300
+        && data.reader1Done.toSet().size() == data.reader1Done.size()
+        && data.reader2Done is list && data.reader2Done.size() <= 300
+        && data.reader2Done.toSet().size() == data.reader2Done.size()
+        && data.essentialOverrides is map
+        && data.essentialOverrides.keys().size() <= 300
+        && (data.essentialOverrides.keys().size() == 0 || data.essentialOverrides.values().toSet().hasOnly([true, false]))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidIssueNote(data) {
+      return data.keys().hasAll([
+          'trackerId', 'ownerId', 'partnerEmail', 'authorId',
+          'readerSlot', 'issueId', 'issueLabel', 'rating', 'comment',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'trackerId', 'ownerId', 'partnerEmail', 'authorId',
+          'readerSlot', 'issueId', 'issueLabel', 'rating', 'comment',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidIdentifier(data.trackerId, 128)
+        && data.ownerId is string && data.ownerId.size() > 0 && data.ownerId.size() <= 128
+        && isValidOptionalEmail(data.partnerEmail)
+        && data.authorId is string && data.authorId.size() > 0 && data.authorId.size() <= 128
+        && data.readerSlot is string && (data.readerSlot == 'reader1' || data.readerSlot == 'reader2')
+        && isValidIdentifier(data.issueId, 120)
+        && data.issueLabel is string && data.issueLabel.size() > 0 && data.issueLabel.size() <= 120
+        && data.rating is int && data.rating >= 0 && data.rating <= 5
+        && data.comment is string && data.comment.size() <= 500
+        && (data.rating > 0 || data.comment.size() > 0)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function parentTrackerMatchesNote(noteData) {
+      let trackerPath = /databases/$(database)/documents/trackers/$(noteData.trackerId);
+      return exists(trackerPath)
+        && get(trackerPath).data.ownerId == noteData.ownerId
+        && get(trackerPath).data.partnerEmail == noteData.partnerEmail
+        && (
+          (get(trackerPath).data.ownerId == request.auth.uid)
+          || (
+            hasVerifiedEmail()
+            && get(trackerPath).data.partnerEmail != ''
+            && get(trackerPath).data.partnerEmail == authEmailLower()
+            && noteData.readerSlot == 'reader2'
+          )
+        );
+    }
+
+    function partnerEmailMatchesParentAfter(trackerId, nextPartnerEmail) {
+      let trackerPath = /databases/$(database)/documents/trackers/$(trackerId);
+      return existsAfter(trackerPath)
+        && getAfter(trackerPath).data.partnerEmail == nextPartnerEmail;
+    }
+
+    match /trackers/{trackerId} {
+      allow get, list: if isAuthenticated() && (
+        resource.data.ownerId == request.auth.uid
+        || isVerifiedPartnerData(resource.data)
+      );
+
+      allow create: if hasVerifiedEmail()
+        && trackerId == 'tracker-' + request.auth.uid
+        && isValidTracker(request.resource.data)
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerEmail == authEmailLower();
+
+      allow update: if isAuthenticated()
+        && isValidTracker(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'ownerEmail', 'createdAt'])
+        && (
+          resource.data.ownerId == request.auth.uid
+          || (
+            isVerifiedPartnerData(resource.data)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'reader2Done', 'reader2Name', 'reader2Color', 'essentialOverrides', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /issueNotes/{noteId} {
+      allow get, list: if isAuthenticated() && (
+        resource.data.ownerId == request.auth.uid
+        || isVerifiedPartnerData(resource.data)
+      );
+
+      allow create: if isAuthenticated()
+        && isValidIssueNote(request.resource.data)
+        && noteId == request.resource.data.trackerId + '__' + request.resource.data.issueId + '__' + request.resource.data.readerSlot
+        && request.resource.data.authorId == request.auth.uid
+        && parentTrackerMatchesNote(request.resource.data);
+
+      allow update: if isAuthenticated()
+        && isValidIssueNote(request.resource.data)
+        && areImmutableFieldsUnchanged([
+          'trackerId', 'ownerId', 'authorId', 'readerSlot', 'issueId', 'issueLabel', 'createdAt'
+        ])
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['partnerEmail'])
+          || partnerEmailMatchesParentAfter(resource.data.trackerId, request.resource.data.partnerEmail)
+        )
+        && (
+          (
+            resource.data.ownerId == request.auth.uid
+            && resource.data.authorId == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'rating', 'comment', 'partnerEmail', 'updatedAt'
+            ])
+          )
+          || (
+            resource.data.ownerId == request.auth.uid
+            && resource.data.authorId != request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'partnerEmail', 'updatedAt'
+            ])
+          )
+          || (
+            isVerifiedPartnerData(resource.data)
+            && resource.data.authorId == request.auth.uid
+            && resource.data.readerSlot == 'reader2'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'rating', 'comment', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isAuthenticated() && (
+        resource.data.ownerId == request.auth.uid
+        || (isVerifiedPartnerData(resource.data) && resource.data.authorId == request.auth.uid)
+      );
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
