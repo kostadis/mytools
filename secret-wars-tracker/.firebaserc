@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "default": "ethereal-container-06t0w",
+    "production": "ethereal-container-06t0w"
+  }
+}

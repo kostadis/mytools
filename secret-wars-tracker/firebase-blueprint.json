@@ -1,0 +1,168 @@
+{
+  "entities": {
+    "ComicTracker": {
+      "title": "Comic Tracker",
+      "description": "Shared two-reader Secret Wars (2015) comic reading tracker for a parent and child or two reading partners.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the tracker owner.",
+          "maxLength": 128
+        },
+        "ownerEmail": {
+          "type": "string",
+          "description": "Lowercase email address of the tracker owner.",
+          "maxLength": 254
+        },
+        "partnerEmail": {
+          "type": "string",
+          "description": "Optional lowercase email address of the second reader (empty string when unassigned).",
+          "maxLength": 254
+        },
+        "title": {
+          "type": "string",
+          "description": "Custom title for the shared tracker.",
+          "maxLength": 80
+        },
+        "reader1Name": {
+          "type": "string",
+          "description": "Display name for Reader 1.",
+          "maxLength": 30
+        },
+        "reader1Color": {
+          "type": "string",
+          "description": "Accent theme color for Reader 1.",
+          "pattern": "^(blue|emerald|amber|rose|violet)$"
+        },
+        "reader2Name": {
+          "type": "string",
+          "description": "Display name for Reader 2.",
+          "maxLength": 30
+        },
+        "reader2Color": {
+          "type": "string",
+          "description": "Accent theme color for Reader 2.",
+          "pattern": "^(blue|emerald|amber|rose|violet)$"
+        },
+        "reader1Done": {
+          "type": "array",
+          "description": "List of completed Secret Wars issue IDs for Reader 1 (max 300 entries)."
+        },
+        "reader2Done": {
+          "type": "array",
+          "description": "List of completed Secret Wars issue IDs for Reader 2 (max 300 entries)."
+        },
+        "essentialOverrides": {
+          "type": "object",
+          "description": "Map of issueId to boolean overriding default essential status (max 300 keys)."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Server timestamp when the tracker was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Server timestamp when the tracker was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "ownerEmail",
+        "partnerEmail",
+        "title",
+        "reader1Name",
+        "reader1Color",
+        "reader2Name",
+        "reader2Color",
+        "reader1Done",
+        "reader2Done",
+        "essentialOverrides",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "IssueNote": {
+      "title": "Issue Note",
+      "description": "Reader rating and discussion note on a specific Secret Wars (2015) comic issue within a shared tracker.",
+      "type": "object",
+      "properties": {
+        "trackerId": {
+          "type": "string",
+          "description": "ID of the parent ComicTracker document.",
+          "maxLength": 128
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the parent tracker owner.",
+          "maxLength": 128
+        },
+        "partnerEmail": {
+          "type": "string",
+          "description": "Lowercase email of the parent tracker partner (or empty string).",
+          "maxLength": 254
+        },
+        "authorId": {
+          "type": "string",
+          "description": "UID of the signed-in user who wrote this note.",
+          "maxLength": 128
+        },
+        "readerSlot": {
+          "type": "string",
+          "description": "Which reader slot the note belongs to (reader1 or reader2).",
+          "pattern": "^(reader1|reader2)$"
+        },
+        "issueId": {
+          "type": "string",
+          "description": "Unique identifier of the comic issue.",
+          "maxLength": 120
+        },
+        "issueLabel": {
+          "type": "string",
+          "description": "Human-readable title and issue number.",
+          "maxLength": 120
+        },
+        "rating": {
+          "type": "integer",
+          "description": "Optional 0 to 5 star rating (0 means unrated)."
+        },
+        "comment": {
+          "type": "string",
+          "description": "Short reading note or reaction.",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Server timestamp when the note was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Server timestamp when the note was last updated."
+        }
+      },
+      "required": [
+        "trackerId",
+        "ownerId",
+        "partnerEmail",
+        "authorId",
+        "readerSlot",
+        "issueId",
+        "issueLabel",
+        "rating",
+        "comment",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/trackers/{trackerId}": {
+      "schema": "ComicTracker",
+      "description": "Shared two-reader Secret Wars reading tracker storing both readers' completed issues, names, colors, and custom essentials."
+    },
+    "/issueNotes/{noteId}": {
+      "schema": "IssueNote",
+      "description": "Per-issue ratings and notes shared between the two readers of a tracker."
+    }
+  }
+}
