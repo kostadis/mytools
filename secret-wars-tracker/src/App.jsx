@@ -1195,7 +1195,7 @@ export default function App() {
               <ToggleSwitch
                 checked={includePrelude}
                 onChange={() => setIncludePrelude((v) => !v)}
-                label="Include Prelude (Time Runs Out)"
+                label="Include Prelude (Avengers / Illuminati)"
               />
               <ToggleSwitch
                 checked={hideDone}

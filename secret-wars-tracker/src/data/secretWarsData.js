@@ -1,8 +1,65 @@
 export const PHASES = [
   {
+    id: 'phase-0a',
+    title: 'Prelude 1: Everything Dies & Avengers World',
+    subtitle: 'The Illuminati (New Avengers) discover the Incursions while the Avengers expand globally',
+    isPrelude: true,
+    entries: [
+      { series: 'New Avengers (2013)', issues: [1, 2, 3], banner: 'Prelude', essential: true, note: 'The Illuminati discover the Incursions & Black Swan' },
+      { series: 'Avengers (2012)', issues: [1, 2, 3, 4, 5], banner: 'Prelude', essential: true, note: 'Avengers World — Ex Nihilo & the Builders’ origin' },
+      { series: 'New Avengers (2013)', issues: [4, 5, 6], banner: 'Prelude', essential: true, note: 'Illuminati face Terrax & Galactus during an incursion' },
+      { series: 'Avengers (2012)', issues: [6, 7, 8, 9, 10, 11, 12, 13], banner: 'Prelude', essential: true, note: 'The Last White Event, Starbrand & Nightmask' },
+      { series: 'New Avengers (2013)', issues: [7], banner: 'Prelude', essential: true, note: 'Thanos’s Black Order arrives on Earth' }
+    ]
+  },
+  {
+    id: 'phase-0b',
+    title: 'Prelude 2: Infinity',
+    subtitle: 'The Avengers battle the Builders in deep space while Thanos invades Earth against the Illuminati',
+    isPrelude: true,
+    entries: [
+      { series: 'Avengers (2012)', issues: [14, 15, 16, 17], banner: 'Prelude', essential: true, note: 'Prelude to Infinity — the Builders march' },
+      { series: 'Free Comic Book Day 2013: Infinity', issues: [1], banner: 'Prelude', essential: false, note: 'Optional FCBD Infinity prologue' },
+      { series: 'Infinity (2013)', issues: [1], banner: 'Prelude', essential: true },
+      { series: 'New Avengers (2013)', issues: [8], banner: 'Prelude', essential: true, note: 'Illuminati prepare for Thanos’s Black Order' },
+      { series: 'Avengers (2012)', issues: [18], banner: 'Prelude', essential: true },
+      { series: 'New Avengers (2013)', issues: [9], banner: 'Prelude', essential: true },
+      { series: 'Infinity (2013)', issues: [2], banner: 'Prelude', essential: true },
+      { series: 'New Avengers (2013)', issues: [10], banner: 'Prelude', essential: true },
+      { series: 'Avengers (2012)', issues: [19], banner: 'Prelude', essential: true },
+      { series: 'Infinity (2013)', issues: [3], banner: 'Prelude', essential: true },
+      { series: 'Avengers (2012)', issues: [20], banner: 'Prelude', essential: true },
+      { series: 'Infinity (2013)', issues: [4], banner: 'Prelude', essential: true },
+      { series: 'Avengers (2012)', issues: [21], banner: 'Prelude', essential: true },
+      { series: 'New Avengers (2013)', issues: [11], banner: 'Prelude', essential: true },
+      { series: 'Infinity (2013)', issues: [5], banner: 'Prelude', essential: true },
+      { series: 'Avengers (2012)', issues: [22, 23], banner: 'Prelude', essential: true },
+      { series: 'Infinity (2013)', issues: [6], banner: 'Prelude', essential: true, note: 'Infinity finale' },
+      { series: 'New Avengers (2013)', issues: [12], banner: 'Prelude', essential: true, note: 'Illuminati aftermath — Thanos & Proxima trapped in Necropolis' }
+    ]
+  },
+  {
+    id: 'phase-0c',
+    title: 'Prelude 3: The Incursions & Illuminati Fractured',
+    subtitle: 'Other worlds collide, Captain America learns the Illuminati’s secret, and Namor forms the Cabal',
+    isPrelude: true,
+    entries: [
+      { series: 'Avengers (2012)', issues: [24], banner: 'Prelude', essential: true, note: 'Rogue Planet (#24.NOW)' },
+      { series: 'New Avengers (2013)', issues: [13, 14, 15], banner: 'Prelude', essential: true, note: 'Inhumanity & the Illuminati’s Bridge to other worlds' },
+      { series: 'Avengers World', issues: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], banner: 'Prelude', essential: false, note: 'Spin-off covering A.I.M. Island & global Avengers teams' },
+      { series: 'Avengers (2012)', issues: [25, 26, 27, 28], banner: 'Prelude', essential: true, note: 'Adapt or Die — A.I.M. & alternate Avengers' },
+      { series: 'New Avengers (2013)', issues: [16, 17], banner: 'Prelude', essential: true, note: 'The Mapmakers & the Great Society (#16.NOW)' },
+      { series: 'Avengers (2012)', issues: [29, 30, 31, 32, 33, 34], banner: 'Prelude', essential: true, note: 'Original Sin tie-in — Cap remembers the Illuminati mind-wipe' },
+      { series: 'New Avengers (2013)', issues: [18, 19, 20, 21, 22, 23], banner: 'Prelude', essential: true, note: 'Illuminati vs. the Great Society; Namor forms the Cabal' },
+      { series: 'New Avengers Annual (2014)', issues: [1], banner: 'Prelude', essential: false, note: 'Doctor Strange solo interlude' },
+      { series: 'Avengers (2012)', issues: ['34.1', '34.2'], banner: 'Prelude', essential: false, note: 'Transition stories before the 8-month jump' },
+      { series: 'Avengers World', issues: [15, 16], banner: 'Prelude', essential: false, note: 'AXIS / Doctor Doom prelude' }
+    ]
+  },
+  {
     id: 'phase-0',
-    title: 'Phase 0: Prelude — Time Runs Out',
-    subtitle: 'Jonathan Hickman’s lead-up to the final incursion between Earth-616 and Earth-1610',
+    title: 'Prelude 4: Time Runs Out',
+    subtitle: 'Eight months later — the final countdown to the incursion between Earth-616 and Earth-1610',
     isPrelude: true,
     entries: [
       { series: 'Avengers World', issues: [17, 18, 19, 20, 21], banner: 'Prelude', essential: false, note: 'Before Time Runs Out' },
@@ -185,7 +242,8 @@ for (const phase of PHASES) {
   phase.issueIds = [];
   for (const entry of phase.entries) {
     entry.issues.forEach((num, idx) => {
-      const id = `${entry.series.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${String(num).replace('½', 'half')}`;
+      const safeNum = String(num).replace('½', 'half').replace(/\./g, 'pt');
+      const id = `${entry.series.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${safeNum}`;
       const issue = {
         id,
         order: orderCounter++,

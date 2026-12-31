@@ -10,9 +10,9 @@ rules_version = '2';
 //    - reader1Color: string (required, enum: blue|emerald|amber|rose|violet)
 //    - reader2Name: string (required, 1..30)
 //    - reader2Color: string (required, enum: blue|emerald|amber|rose|violet)
-//    - reader1Done: list (required, unique issue IDs, size <= 300)
-//    - reader2Done: list (required, unique issue IDs, size <= 300)
-//    - essentialOverrides: map of issueId -> bool (required, keys <= 300, boolean values only)
+//    - reader1Done: list of unique string issue IDs (required, size <= 500, joined length <= 60000)
+//    - reader2Done: list of unique string issue IDs (required, size <= 500, joined length <= 60000)
+//    - essentialOverrides: map of issueId -> bool (required, keys <= 500, joined keys <= 60000, boolean values only)
 //    - createdAt: timestamp (required, immutable)
 //    - updatedAt: timestamp (required)
 //
@@ -42,7 +42,8 @@ rules_version = '2';
 //             deterministic ID "{trackerId}__{issueId}__{readerSlot}", parent exists/get check
 //     update: author (rating, comment, updatedAt; owner-author may also sync partnerEmail matching parent tracker getAfter)
 //             OR tracker owner syncing [partnerEmail, updatedAt] matching parent tracker getAfter on partner notes
-//     delete: tracker owner OR verified partner who authored the note
+//             (partner updates also verify live parent tracker partnerEmail)
+//     delete: tracker owner OR verified partner who authored the note (verified against live parent tracker)
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -67,6 +68,14 @@ service cloud.firestore {
         && data.partnerEmail is string
         && data.partnerEmail != ''
         && data.partnerEmail == authEmailLower();
+    }
+
+    function isLiveParentPartner(trackerId) {
+      let trackerPath = /databases/$(database)/documents/trackers/$(trackerId);
+      return hasVerifiedEmail()
+        && exists(trackerPath)
+        && get(trackerPath).data.partnerEmail != ''
+        && get(trackerPath).data.partnerEmail == authEmailLower();
     }
 
     function areImmutableFieldsUnchanged(fields) {
@@ -117,12 +126,15 @@ service cloud.firestore {
         && isValidReaderColor(data.reader1Color)
         && data.reader2Name is string && data.reader2Name.size() > 0 && data.reader2Name.size() <= 30
         && isValidReaderColor(data.reader2Color)
-        && data.reader1Done is list && data.reader1Done.size() <= 300
+        && data.reader1Done is list && data.reader1Done.size() <= 500
         && data.reader1Done.toSet().size() == data.reader1Done.size()
-        && data.reader2Done is list && data.reader2Done.size() <= 300
+        && data.reader1Done.join(',').size() <= 60000
+        && data.reader2Done is list && data.reader2Done.size() <= 500
         && data.reader2Done.toSet().size() == data.reader2Done.size()
+        && data.reader2Done.join(',').size() <= 60000
         && data.essentialOverrides is map
-        && data.essentialOverrides.keys().size() <= 300
+        && data.essentialOverrides.keys().size() <= 500
+        && data.essentialOverrides.keys().join(',').size() <= 60000
         && (data.essentialOverrides.keys().size() == 0 || data.essentialOverrides.values().toSet().hasOnly([true, false]))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -242,6 +254,7 @@ service cloud.firestore {
           )
           || (
             isVerifiedPartnerData(resource.data)
+            && isLiveParentPartner(resource.data.trackerId)
             && resource.data.authorId == request.auth.uid
             && resource.data.readerSlot == 'reader2'
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
@@ -252,7 +265,11 @@ service cloud.firestore {
 
       allow delete: if isAuthenticated() && (
         resource.data.ownerId == request.auth.uid
-        || (isVerifiedPartnerData(resource.data) && resource.data.authorId == request.auth.uid)
+        || (
+          isVerifiedPartnerData(resource.data)
+          && isLiveParentPartner(resource.data.trackerId)
+          && resource.data.authorId == request.auth.uid
+        )
       );
     }
 
